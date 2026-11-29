@@ -262,6 +262,14 @@
           <TextBlock Text="{Binding ResourcePackName}" FontSize="{StaticResource FontSubheading}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
         </DockPanel>
         <StackPanel Visibility="{Binding ShowResourcePackList, Converter={StaticResource Visible}}">
+          <!-- The list names packs whose zip is gone: say so, and offer to take them out. -->
+          <Border Style="{StaticResource WarningBanner}" Margin="0,0,0,6" Visibility="{Binding ShowMissingResourcePacks, Converter={StaticResource Visible}}">
+            <StackPanel>
+              <TextBlock Text="{Binding MissingResourcePacksText}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+              <Button Content="{res:Text Packs_ResourcePacksMissingRemove}" Command="{Binding RemoveMissingResourcePacksCommand}"
+                      HorizontalAlignment="Left" Padding="12,3" Margin="0,6,0,0" />
+            </StackPanel>
+          </Border>
           <ItemsControl ItemsSource="{Binding ResourcePacks}" AutomationProperties.Name="{res:Text Packs_ResourcePack}">
             <ItemsControl.ItemTemplate>
               <DataTemplate>

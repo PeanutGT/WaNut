@@ -2953,6 +2953,15 @@ WaNut 仍然開著，你的伺服器也繼續執行。如果畫面看起來不�
   <data name="Packs_ResourcePackSet" xml:space="preserve">
     <value>玩家加入時會拿到 {0}。</value>
   </data>
+  <data name="Packs_ResourcePacksMissing" xml:space="preserve">
+    <value>清單裡有 {0} 個資源包找不到檔案：{1}。請重新加入，或把它們從清單移除。</value>
+  </data>
+  <data name="Packs_ResourcePacksMissingRemove" xml:space="preserve">
+    <value>從清單移除</value>
+  </data>
+  <data name="Packs_ResourcePacksMissingRemoved" xml:space="preserve">
+    <value>找不到檔案的資源包已從清單移除。</value>
+  </data>
   <data name="Packs_ResourcePackCleared" xml:space="preserve">
     <value>伺服器不再提供 {0}。</value>
   </data>

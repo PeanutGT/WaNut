@@ -10,9 +10,11 @@ public static class ServerFolderMirror
 {
     /// <summary>
     /// Makes the <paramref name="paths"/> in <paramref name="localDir"/> match <paramref name="files"/>: changed and new
-    /// files are copied here, and files inside a mirrored folder that the other copy lacks are deleted here.
+    /// files are copied here, and files inside a mirrored folder that the other copy lacks are deleted here, except
+    /// the <paramref name="keep"/> paths.
     /// </summary>
-    public static async Task PullAsync(IServerFileSystem files, string localDir, IReadOnlyList<string> paths, CancellationToken cancellationToken = default)
+    public static async Task PullAsync(
+        IServerFileSystem files, string localDir, IReadOnlyList<string> paths, IReadOnlyCollection<string>? keep = null, CancellationToken cancellationToken = default)
     {
         var local = new LocalFileSystemAdapter(localDir);
         var (remoteHashes, localHashes) = await CompareAsync(files, local, paths, cancellationToken).ConfigureAwait(false);
@@ -24,15 +26,19 @@ public static class ServerFolderMirror
             }
         }
 
-        var extra = localHashes.Keys.Where(p => !remoteHashes.ContainsKey(p)).ToList();
+        var extra = localHashes.Keys.Where(p => !remoteHashes.ContainsKey(p) && !Keeps(keep, p)).ToList();
         if (extra.Count > 0)
         {
             await local.DeleteBatchAsync(extra, cancellationToken).ConfigureAwait(false);
         }
     }
 
-    /// <summary>The other way round: changed and new files here go to <paramref name="files"/>, and files gone here are deleted there.</summary>
-    public static async Task PushAsync(IServerFileSystem files, string localDir, IReadOnlyList<string> paths, CancellationToken cancellationToken = default)
+    /// <summary>
+    /// The other way round: changed and new files here go to <paramref name="files"/>, and files gone here are deleted
+    /// there, except the <paramref name="keep"/> paths.
+    /// </summary>
+    public static async Task PushAsync(
+        IServerFileSystem files, string localDir, IReadOnlyList<string> paths, IReadOnlyCollection<string>? keep = null, CancellationToken cancellationToken = default)
     {
         var local = new LocalFileSystemAdapter(localDir);
         var (remoteHashes, localHashes) = await CompareAsync(files, local, paths, cancellationToken).ConfigureAwait(false);
@@ -44,7 +50,7 @@ public static class ServerFolderMirror
             }
         }
 
-        var extra = remoteHashes.Keys.Where(p => !localHashes.ContainsKey(p)).ToList();
+        var extra = remoteHashes.Keys.Where(p => !localHashes.ContainsKey(p) && !Keeps(keep, p)).ToList();
         if (extra.Count > 0)
         {
             await files.DeleteBatchAsync(extra, cancellationToken).ConfigureAwait(false);
@@ -83,6 +89,9 @@ public static class ServerFolderMirror
         var hashes = await files.HashSha512Async(unique, cancellationToken).ConfigureAwait(false);
         return unique.Zip(hashes).ToDictionary(p => p.First, p => p.Second, StringComparer.Ordinal);
     }
+
+    private static bool Keeps(IReadOnlyCollection<string>? keep, string path) =>
+        keep is not null && keep.Any(k => ServerPath.Normalize(k) == path);
 
     private static string Full(string localDir, string relative) =>
         Path.Combine(localDir, ServerPath.Normalize(relative).Replace('/', Path.DirectorySeparatorChar));

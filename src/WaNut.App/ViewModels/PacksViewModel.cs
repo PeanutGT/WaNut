@@ -63,6 +63,13 @@ public sealed partial class PacksViewModel : ObservableObject
     public bool ShowSingleResourcePack => ResourcePack is not null && ResourcePacks.Count == 0;
 
     /// <summary>The pack players get is WaNut's merged zip: two or more packs, or a pack from this PC.</summary>
+    /// <summary>Says which listed resource packs have lost their zip, or null when none has.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowMissingResourcePacks))]
+    private string? _missingResourcePacksText;
+
+    public bool ShowMissingResourcePacks => MissingResourcePacksText is not null;
+
     public bool ShowMergeHint => ResourcePacks.Count > 1 || ResourcePacks.Any(p => PackLibrary.IsLocalPack(p.Entry));
 
     public string ResourcePackName => ResourcePack?.Title ?? ResourcePack?.Url ?? string.Empty;
@@ -148,7 +155,7 @@ public sealed partial class PacksViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(IsWorking), nameof(CanChange), nameof(CanChangeResourcePacks))]
     [NotifyCanExecuteChangedFor(nameof(UseCommand), nameof(RemoveCommand), nameof(ClearResourcePackCommand),
         nameof(MoveResourcePackUpCommand), nameof(MoveResourcePackDownCommand), nameof(RemoveResourcePackCommand),
-        nameof(AddLocalResourcePacksCommand), nameof(SendLiveNowCommand))]
+        nameof(RemoveMissingResourcePacksCommand), nameof(AddLocalResourcePacksCommand), nameof(SendLiveNowCommand))]
     private string? _workText;
 
     [ObservableProperty]
@@ -226,6 +233,12 @@ public sealed partial class PacksViewModel : ObservableObject
             {
                 ResourcePacks.Add(new ResourcePackItemViewModel(listed[i], i, listed.Count));
             }
+
+            // Before the VPS's copy has come down, the files here may be old, so only a ready copy is checked.
+            var missing = OnTheVps && !_vpsCopyReady ? [] : _library.MissingResourcePacks(_server.InstanceDir);
+            MissingResourcePacksText = missing.Count == 0
+                ? null
+                : string.Format(Text.Get("Packs_ResourcePacksMissing"), missing.Count, string.Join(", ", missing.Select(p => p.Title)));
 
             RequireResourcePack = HasResourcePack && PackLibrary.IsResourcePackRequired(_server.InstanceDir);
             var custom = _library.GetCustomPackUrl(_server.InstanceDir);
@@ -317,6 +330,7 @@ public sealed partial class PacksViewModel : ObservableObject
         MoveResourcePackUpCommand.NotifyCanExecuteChanged();
         MoveResourcePackDownCommand.NotifyCanExecuteChanged();
         RemoveResourcePackCommand.NotifyCanExecuteChanged();
+        RemoveMissingResourcePacksCommand.NotifyCanExecuteChanged();
         OnPropertyChanged(nameof(LiveResourcePacks));
         OnPropertyChanged(nameof(CanChangeResourcePacks));
         OnPropertyChanged(nameof(ShowSendLive));
@@ -568,6 +582,23 @@ public sealed partial class PacksViewModel : ObservableObject
             {
                 var change = _library.RemoveResourcePack(_server.InstanceDir, item.Entry.FileName);
                 return Task.FromResult<string?>(DescribeChange(string.Format(Text.Get("Packs_ResourcePackCleared"), item.Name), change));
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException)
+            {
+                throw new PacksProblem(string.Format(Text.Get("Packs_SaveFailed"), e.Message));
+            }
+        }, live: true);
+    }
+
+    [RelayCommand(CanExecute = nameof(CanChangeResourcePacks))]
+    private async Task RemoveMissingResourcePacksAsync()
+    {
+        await RunAsync(Text.Get("Packs_Setting"), _ =>
+        {
+            try
+            {
+                var change = _library.RemoveMissingResourcePacks(_server.InstanceDir);
+                return Task.FromResult<string?>(DescribeChange(Text.Get("Packs_ResourcePacksMissingRemoved"), change));
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException)
             {

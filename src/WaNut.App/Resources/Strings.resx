@@ -2973,6 +2973,15 @@ Start with the copy on this PC instead? Anything played on the VPS since the las
   <data name="Packs_ResourcePackSet" xml:space="preserve">
     <value>Players now get {0} when they join.</value>
   </data>
+  <data name="Packs_ResourcePacksMissing" xml:space="preserve">
+    <value>{0} resource packs in the list are missing their files: {1}. Add them again, or take them out of the list.</value>
+  </data>
+  <data name="Packs_ResourcePacksMissingRemove" xml:space="preserve">
+    <value>Take them out of the list</value>
+  </data>
+  <data name="Packs_ResourcePacksMissingRemoved" xml:space="preserve">
+    <value>The packs whose files were missing are out of the list.</value>
+  </data>
   <data name="Packs_ResourcePackCleared" xml:space="preserve">
     <value>The server no longer offers {0}.</value>
   </data>
