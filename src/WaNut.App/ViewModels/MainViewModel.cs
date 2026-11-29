@@ -96,6 +96,17 @@ public sealed partial class MainViewModel : ObservableObject
     /// <summary>Something must finish before WaNut closes: a server to stop or let go of, or a folder coming back from a VPS.</summary>
     public bool NeedsShutdown => _controller.HasRunningServer || _controller.IsSyncingBack;
 
+    /// <summary>
+    /// Asks before WaNut closes while a server's resource pack list has edits that are not saved. True when nothing
+    /// would be lost or the user agreed to lose it.
+    /// </summary>
+    public bool ConfirmDiscardUnsavedPacks()
+    {
+        var unsaved = Servers.Where(s => s.Packs.HasUnsavedResourcePacks).ToList();
+        return unsaved.Count == 0
+            || _dialogs.Confirm(string.Format(Text.Get("Packs_UnsavedQuitAsk"), string.Join(Text.Get("Main_NameSeparator"), unsaved.Select(s => s.Name))));
+    }
+
     /// <summary>"Survival, Creative": every server running on this PC, for the close question.</summary>
     public string RunningServerNames => string.Join(Text.Get("Main_NameSeparator"), _controller.LocalRunningServers.Select(s => s.Name));
 

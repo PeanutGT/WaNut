@@ -394,7 +394,7 @@
           </Grid>
         </Border>
 
-        <TabControl x:Name="ServerTabs">
+        <TabControl x:Name="ServerTabs" SelectionChanged="OnServerTabChanged">
           <TabItem Header="{res:Text Server_TabConsole}">
             <DockPanel>
               <!-- Command box -->
@@ -494,7 +494,7 @@
             <views:ModsView DataContext="{Binding Mods}" behaviors:ContentLock.IsUnlocked="{Binding DataContext.CanEditMods, ElementName=ServerTabs}" />
           </TabItem>
 
-          <TabItem Header="{res:Text Server_TabPacks}">
+          <TabItem x:Name="PacksTab" Header="{res:Text Server_TabPacks}">
             <views:PacksView DataContext="{Binding Packs}" />
           </TabItem>
 

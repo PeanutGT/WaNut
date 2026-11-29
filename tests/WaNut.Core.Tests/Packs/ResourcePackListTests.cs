@@ -224,6 +224,121 @@ public sealed class ResourcePackListTests : IDisposable
         return path;
     }
 
+    private async Task<IReadOnlyList<ResourcePackDraftItem>> DraftOfAsync(params string[] projectIds)
+    {
+        foreach (var id in projectIds)
+        {
+            await _library.AddResourcePackAsync(_dir.Path, Game, id, id.ToUpperInvariant());
+        }
+
+        return [.. _library.ListResourcePacks(_dir.Path).Select(ResourcePackDraftItem.FromEntry)];
+    }
+
+    [Fact]
+    public async Task ApplyResourcePackDraftAsync_ReorderRemoveAndAdd_WritesOnceInDraftOrder()
+    {
+        AddPack("a", "assets/x.txt", "from-a");
+        AddPack("b", "assets/x.txt", "from-b");
+        AddPack("c", "assets/x.txt", "from-c");
+        var saved = await DraftOfAsync("a", "b");
+        var local = MakeLocalZip("mine.zip");
+        var draft = new List<ResourcePackDraftItem>
+        {
+            saved[1],
+            PackLibrary.PrepareLocalResourcePack(local),
+            ResourcePackDraftItem.FromModrinth("c", "C"),
+        };
+
+        var change = await _library.ApplyResourcePackDraftAsync(_dir.Path, Game, draft);
+
+        Assert.True(change.Changed);
+        var listed = _library.ListResourcePacks(_dir.Path);
+        Assert.Equal(3, listed.Count);
+        Assert.Equal("b", listed[0].ProjectId);
+        Assert.StartsWith("local-", listed[1].ProjectId, StringComparison.Ordinal);
+        Assert.Equal("c", listed[2].ProjectId);
+        Assert.False(File.Exists(Path.Combine(PackLibrary.ResourcePacksDir(_dir.Path), "a-a.zip")));
+        Assert.Empty(_library.MissingResourcePacks(_dir.Path));
+        Assert.NotNull(_library.GetMergedPackPath(_dir.Path));
+    }
+
+    [Fact]
+    public async Task ApplyResourcePackDraftAsync_SameListAsSaved_ChangesNothing()
+    {
+        AddPack("a", "assets/x.txt", "a");
+        var saved = await DraftOfAsync("a");
+        var before = Properties;
+
+        var change = await _library.ApplyResourcePackDraftAsync(_dir.Path, Game, saved);
+
+        Assert.False(change.Changed);
+        Assert.Equal(before, Properties);
+    }
+
+    [Fact]
+    public async Task ApplyResourcePackDraftAsync_RemoveAll_ClearsPropertiesAndZips()
+    {
+        AddPack("a", "assets/x.txt", "a");
+        AddPack("b", "assets/x.txt", "b");
+        await DraftOfAsync("a", "b");
+
+        await _library.ApplyResourcePackDraftAsync(_dir.Path, Game, []);
+
+        Assert.Empty(_library.ListResourcePacks(_dir.Path));
+        Assert.Null(_library.GetResourcePack(_dir.Path));
+        Assert.Null(_library.GetMergedPackPath(_dir.Path));
+        Assert.Empty(Directory.GetFiles(PackLibrary.ResourcePacksDir(_dir.Path)));
+    }
+
+    [Fact]
+    public async Task ApplyResourcePackDraftAsync_PackWithNoVersion_ChangesNothingAndLeavesNoNewZip()
+    {
+        AddPack("a", "assets/x.txt", "a");
+        AddPack("b", "assets/x.txt", "b");
+        var saved = await DraftOfAsync("a");
+        var before = Properties;
+        _http.Add(ModrinthClient.PackVersionsUrl("none", PackKind.ResourcePack, Game), "[]");
+        var draft = new List<ResourcePackDraftItem>
+        {
+            ResourcePackDraftItem.FromModrinth("b", "B"),
+            ResourcePackDraftItem.FromModrinth("none", "None"),
+        };
+
+        await Assert.ThrowsAsync<NoCompatibleVersionException>(() => _library.ApplyResourcePackDraftAsync(_dir.Path, Game, [saved[0], .. draft]));
+
+        Assert.Equal(["a"], _library.ListResourcePacks(_dir.Path).Select(p => p.ProjectId));
+        Assert.Equal(before, Properties);
+        Assert.Equal(["a-a.zip"], Directory.GetFiles(PackLibrary.ResourcePacksDir(_dir.Path)).Select(Path.GetFileName));
+    }
+
+    [Fact]
+    public async Task ApplyResourcePackDraftAsync_AfterSingleModrinthPack_KeepsOldPackOnTop()
+    {
+        AddPack("old", "assets/x.txt", "old");
+        AddPack("new", "assets/x.txt", "new");
+        await _library.SetResourcePackAsync(_dir.Path, Game, "old", "Old", required: false);
+
+        await _library.ApplyResourcePackDraftAsync(_dir.Path, Game, [ResourcePackDraftItem.FromModrinth("new", "New")]);
+
+        Assert.Equal(["old", "new"], _library.ListResourcePacks(_dir.Path).Select(p => p.ProjectId));
+    }
+
+    [Fact]
+    public void PrepareLocalResourcePack_NotAResourcePack_Throws()
+    {
+        var zip = MakeLocalZip("bad.zip", withMcmeta: false);
+
+        Assert.Throws<InvalidDataException>(() => PackLibrary.PrepareLocalResourcePack(zip));
+    }
+
+    [Fact]
+    public void PrepareLocalResourcePack_SameFileTwice_GivesTheSameProjectId()
+    {
+        var zip = MakeLocalZip("same.zip");
+
+        Assert.Equal(PackLibrary.PrepareLocalResourcePack(zip).ProjectId, PackLibrary.PrepareLocalResourcePack(zip).ProjectId);
+    }
+
     [Fact]
     public async Task AddLocalResourcePackAsync_OnlyPack_IsMergedZipWithItsSha1AndNoUrl()
     {
