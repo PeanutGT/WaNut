@@ -20,7 +20,7 @@ namespace WaNut.App.ViewModels;
 /// The Mods tab: the jars in the server's mods (Fabric, Forge, NeoForge) or plugins (Paper) folder, and a Modrinth search limited to
 /// the server's loader and Minecraft version. Installing and removing wait until the server is stopped, because
 /// Windows locks the jars of a running server and new ones only load on start. While the newest files are on the VPS
-/// (<see cref="ServerViewModel.ModsOnVps"/>) every change goes straight there, even while it runs.
+/// (<see cref="ServerViewModel.EditsOnVps"/>) every change goes straight there, even while it runs.
 /// </summary>
 public sealed partial class ModsViewModel : ObservableObject
 {
@@ -142,8 +142,8 @@ public sealed partial class ModsViewModel : ObservableObject
 
     public bool ShowStopToChange => IsSupported && _server.IsRunning && !OnTheVps;
 
-    /// <summary>Changes go straight to the VPS copy (<see cref="ServerViewModel.ModsOnVps"/>).</summary>
-    private bool OnTheVps => _server.ModsOnVps;
+    /// <summary>Changes go straight to the VPS copy (<see cref="ServerViewModel.EditsOnVps"/>).</summary>
+    private bool OnTheVps => _server.EditsOnVps;
 
     /// <summary>Above the list while it shows the VPS copy: where changes go, and when a running server picks them up.</summary>
     public string? VpsNoteText => !IsSupported || !OnTheVps ? null : Text.Get(_server.IsRunning ? "Mods_OnVpsRunning" : "Mods_OnVps");
@@ -427,12 +427,13 @@ public sealed partial class ModsViewModel : ObservableObject
         var names = string.Join(", ", updates.Select(u => u.Title));
         await RunAsync(Text.Get("Mods_BackingUp"), async progress =>
         {
-            object? backup;
+            BackupInfo? backup;
             try
             {
-                backup = OnTheVps
-                    ? await WithFilesAsync<string?>(files => ServerFolderArchive.CreateAsync(files, "mod-update", [platform.FolderName], DateTime.UtcNow), () => Task.FromResult<string?>(null))
-                    : await _backups.CreateAsync(_server.InstanceDir, BackupReason.ModUpdate, new Progress<double>(f => progress.Report(f * 0.3)));
+                // On the VPS the old jars are packed with the world, since they don't come back to this PC.
+                backup = await WithFilesAsync(
+                    files => new ServerFolderBackups(_backups).CreateAsync(files, BackupReason.ModUpdate, [platform.FolderName]),
+                    () => _backups.CreateAsync(_server.InstanceDir, BackupReason.ModUpdate, new Progress<double>(f => progress.Report(f * 0.3))));
             }
             catch (BackupException e)
             {

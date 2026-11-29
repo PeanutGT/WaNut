@@ -289,6 +289,27 @@ public sealed class RemoteVpsAdapter : IServerFileSystem
         return hashes;
     }
 
+    /// <exception cref="WorkspaceRootException">The folder became another folder.</exception>
+    public async Task ReplaceFoldersFromArchiveAsync(string archiveRelativePath, IReadOnlyList<string> folderNames, CancellationToken cancellationToken = default)
+    {
+        var names = ServerPath.TopLevelFolders(folderNames);
+        var archive = FileRelative(archiveRelativePath);
+        var stage = $".wanut-restore-{Guid.NewGuid():N}";
+        var result = await _session.RunAsync(RemoteFileCommands.ReplaceFolders(Root, archive, names, stage), cancellationToken: cancellationToken).ConfigureAwait(false);
+        switch (result.ExitStatus)
+        {
+            case RemoteFileCommands.NotFoundExit:
+                throw new FileNotFoundException($"'{archive}' doesn't exist in the server folder.", archive);
+            case RemoteFileCommands.DamagedExit:
+                throw new InvalidDataException($"'{archive}' can't be unpacked or holds none of {string.Join(", ", names)}. {result.Error.Trim()}".TrimEnd());
+            case RemoteFileCommands.CrossDeviceExit:
+                throw new IOException("A world folder is on another disk of the VPS, so it can't be swapped safely.");
+        }
+
+        ThrowForGuard(result);
+        Succeeded(result, "Restoring");
+    }
+
     /// <summary>The same listing without GNU find (BusyBox, some minimal images): slower, folder by folder.</summary>
     private Task<IReadOnlyList<SyncEntry>> ListOverSftpAsync(string full, bool recursive, CancellationToken cancellationToken) =>
         _session.SftpAsync<IReadOnlyList<SyncEntry>>(async sftp =>

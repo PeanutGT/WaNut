@@ -486,6 +486,18 @@
   <data name="Backups_Total" xml:space="preserve">
     <value>備份：{0} 個，共 {1}</value>
   </data>
+  <data name="Backups_OnVps" xml:space="preserve">
+    <value>這些備份放在 VPS 上，跟伺服器檔案在一起。備份和還原都直接在 VPS 上做，不用把世界抓回來；按「匯出」可以複製一份到這台電腦。換世界、匯出世界、重置世界要等檔案回到這台電腦後才能用。</value>
+  </data>
+  <data name="Backups_SavedFromVps" xml:space="preserve">
+    <value>備份已存到 {0}。</value>
+  </data>
+  <data name="Backups_SaveFromVpsTitle" xml:space="preserve">
+    <value>把備份存到這台電腦</value>
+  </data>
+  <data name="Backups_TarFilter" xml:space="preserve">
+    <value>備份壓縮檔 (*.tar.gz)|*.tar.gz</value>
+  </data>
   <data name="Backups_ListFailed" xml:space="preserve">
     <value>無法讀取備份資料夾：{0}</value>
   </data>
@@ -2597,6 +2609,9 @@ WaNut 仍然開著，你的伺服器也繼續執行。如果畫面看起來不�
   </data>
   <data name="Status_VpsUploadingPercent" xml:space="preserve">
     <value>正在上傳到你的 VPS… {0:0}%</value>
+  </data>
+  <data name="Status_VpsBackingUp" xml:space="preserve">
+    <value>正在 VPS 上備份世界…</value>
   </data>
   <data name="Status_VpsDownloading" xml:space="preserve">
     <value>正在把世界從 VPS 拿回來…</value>

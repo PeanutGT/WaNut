@@ -218,8 +218,8 @@ public sealed class ServerController(
             }
         }
 
-        // The copy here is older than the one kept on the VPS, so backing it up would save nothing new.
-        if (!useVpsCopy && !await BackUpBeforeStartAsync(server))
+        // The copy here is older than the one kept on the VPS, so that one is backed up on the VPS instead.
+        if (!(useVpsCopy ? await BackUpOnVpsBeforeStartAsync(server) : await BackUpBeforeStartAsync(server)))
         {
             return;
         }
@@ -847,6 +847,50 @@ public sealed class ServerController(
         {
             server.EndBackup();
             server.Backups.Reload();
+        }
+
+        return dialogs.Confirm(string.Format(Text.Get("Server_BackupFailedConfirm"), problem));
+    }
+
+    /// <summary>
+    /// <see cref="BackUpBeforeStartAsync"/> for a folder kept on the VPS: packed and cleaned up there, so nothing has
+    /// to come back. If it fails, the user decides whether to start anyway.
+    /// </summary>
+    private async Task<bool> BackUpOnVpsBeforeStartAsync(ServerViewModel server)
+    {
+        string problem;
+        server.Backups.ErrorText = null;
+        server.Backups.DoneText = null;
+        server.VpsText = Text.Get("Status_VpsBackingUp");
+        try
+        {
+            await using var files = await OpenVpsFilesAsync(server, CancellationToken.None);
+            var vpsBackups = new ServerFolderBackups(backups);
+            if (await vpsBackups.CreateAsync(files, BackupReason.Start) is not null)
+            {
+                try
+                {
+                    await vpsBackups.CleanupAsync(files, app.BackupRules, DateTimeOffset.Now);
+                }
+                catch (Exception e) when (IsVpsProblem(e))
+                {
+                    server.Backups.ErrorText = string.Format(Text.Get("Backups_CleanupFailed"), VpsMessage(e));
+                }
+            }
+
+            return true;
+        }
+        catch (BackupException e)
+        {
+            problem = Text.Get($"Backups_Problem_{e.Problem}");
+        }
+        catch (Exception e) when (IsVpsProblem(e))
+        {
+            problem = VpsMessage(e);
+        }
+        finally
+        {
+            server.VpsText = null;
         }
 
         return dialogs.Confirm(string.Format(Text.Get("Server_BackupFailedConfirm"), problem));

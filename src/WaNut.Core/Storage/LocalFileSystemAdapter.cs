@@ -147,6 +147,97 @@ public sealed class LocalFileSystemAdapter : IServerFileSystem
         return hashes;
     }
 
+    public async Task ReplaceFoldersFromArchiveAsync(string archiveRelativePath, IReadOnlyList<string> folderNames, CancellationToken cancellationToken = default)
+    {
+        var names = ServerPath.TopLevelFolders(folderNames);
+        var archive = FullPath(FileRelative(archiveRelativePath));
+        if (!File.Exists(archive))
+        {
+            throw new FileNotFoundException($"'{archiveRelativePath}' doesn't exist in the server folder.", archiveRelativePath);
+        }
+
+        var stage = FullPath($".wanut-restore-{Guid.NewGuid():N}");
+        var incoming = Path.Combine(stage, "new");
+        var outgoing = Path.Combine(stage, "old");
+        Directory.CreateDirectory(incoming);
+        Directory.CreateDirectory(outgoing);
+        try
+        {
+            try
+            {
+                await using var file = new FileStream(archive, FileMode.Open, FileAccess.Read, FileShare.Read, BufferSize, useAsync: true);
+                await using var gzip = new GZipStream(file, CompressionMode.Decompress);
+                await TarFile.ExtractToDirectoryAsync(gzip, incoming, overwriteFiles: false, cancellationToken).ConfigureAwait(false);
+            }
+            catch (Exception e) when (e is InvalidDataException or FormatException or EndOfStreamException or IOException and not FileNotFoundException)
+            {
+                throw new InvalidDataException($"'{archiveRelativePath}' can't be read: {e.Message}", e);
+            }
+
+            if (!names.Any(n => Directory.Exists(Path.Combine(incoming, n))))
+            {
+                throw new InvalidDataException($"'{archiveRelativePath}' holds none of {string.Join(", ", names)}.");
+            }
+
+            SwapFolders(names, incoming, outgoing);
+        }
+        finally
+        {
+            TryDeleteFolder(stage);
+        }
+    }
+
+    /// <summary>Moves the current folders into <paramref name="outgoing"/> and the new ones in; puts the old ones back if a move fails.</summary>
+    private void SwapFolders(IReadOnlyList<string> names, string incoming, string outgoing)
+    {
+        var movedOut = new List<string>();
+        var movedIn = new List<string>();
+        try
+        {
+            foreach (var name in names.Where(n => Directory.Exists(FullPath(n)) || File.Exists(FullPath(n))))
+            {
+                Directory.Move(FullPath(name), Path.Combine(outgoing, name));
+                movedOut.Add(name);
+            }
+
+            foreach (var name in names.Where(n => Directory.Exists(Path.Combine(incoming, n))))
+            {
+                Directory.Move(Path.Combine(incoming, name), FullPath(name));
+                movedIn.Add(name);
+            }
+        }
+        catch
+        {
+            foreach (var name in movedIn)
+            {
+                TryDeleteFolder(FullPath(name));
+            }
+
+            foreach (var name in movedOut)
+            {
+                Directory.Move(Path.Combine(outgoing, name), FullPath(name));
+            }
+
+            throw;
+        }
+    }
+
+    private static void TryDeleteFolder(string path)
+    {
+        try
+        {
+            if (Directory.Exists(path))
+            {
+                ClearReadOnly(new DirectoryInfo(path));
+                Directory.Delete(path, recursive: true);
+            }
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            // A leftover staging folder costs disk space, not data.
+        }
+    }
+
     private static string FileRelative(string relativePath)
     {
         var relative = ServerPath.Normalize(relativePath);

@@ -30,5 +30,28 @@ public static class ServerPath
         return string.Join('/', segments);
     }
 
+    /// <summary>
+    /// Checks the names of top-level folders to swap (<see cref="IServerFileSystem.ReplaceFoldersFromArchiveAsync"/>):
+    /// at least one, each a single plain segment and none of WaNut's own ".wanut-" folders.
+    /// </summary>
+    /// <exception cref="ArgumentException">A name isn't a plain top-level folder name.</exception>
+    public static IReadOnlyList<string> TopLevelFolders(IReadOnlyList<string> names)
+    {
+        if (names.Count == 0)
+        {
+            throw new ArgumentException("Name at least one folder.", nameof(names));
+        }
+
+        foreach (var name in names)
+        {
+            if (Normalize(name) != name || name.Length == 0 || name.Contains('/') || name.StartsWith(".wanut-", StringComparison.Ordinal))
+            {
+                throw new ArgumentException($"'{name}' isn't a plain top-level folder name.", nameof(names));
+            }
+        }
+
+        return names.Distinct(StringComparer.Ordinal).ToList();
+    }
+
     public static string Combine(string folder, string name) => folder.Length == 0 ? name : $"{folder}/{name}";
 }

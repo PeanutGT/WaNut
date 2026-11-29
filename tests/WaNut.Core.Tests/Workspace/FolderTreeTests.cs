@@ -118,6 +118,8 @@ public sealed class FolderTreeTests : IDisposable
 
         public Task<IReadOnlyList<string>> HashSha512Async(IReadOnlyList<string> relativePaths, CancellationToken cancellationToken = default) => inner.HashSha512Async(relativePaths, cancellationToken);
 
+        public Task ReplaceFoldersFromArchiveAsync(string archiveRelativePath, IReadOnlyList<string> folderNames, CancellationToken cancellationToken = default) => inner.ReplaceFoldersFromArchiveAsync(archiveRelativePath, folderNames, cancellationToken);
+
         public ValueTask DisposeAsync() => inner.DisposeAsync();
     }
 }

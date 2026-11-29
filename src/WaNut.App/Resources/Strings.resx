@@ -494,6 +494,18 @@ Start the server anyway, without a fresh backup?</value>
   <data name="Backups_Total" xml:space="preserve">
     <value>Backups: {0} · {1} in total</value>
   </data>
+  <data name="Backups_OnVps" xml:space="preserve">
+    <value>These backups are kept on the VPS, next to the server's files. Back up and restore work there without bringing the world back; Export copies one to this PC. Replacing, exporting or resetting the world works once the files are back here.</value>
+  </data>
+  <data name="Backups_SavedFromVps" xml:space="preserve">
+    <value>Saved the backup to {0}.</value>
+  </data>
+  <data name="Backups_SaveFromVpsTitle" xml:space="preserve">
+    <value>Save the backup on this PC</value>
+  </data>
+  <data name="Backups_TarFilter" xml:space="preserve">
+    <value>Backup archives (*.tar.gz)|*.tar.gz</value>
+  </data>
   <data name="Backups_ListFailed" xml:space="preserve">
     <value>Couldn't read the backups folder: {0}</value>
   </data>
@@ -2617,6 +2629,9 @@ That is expected only if you reinstalled the VPS. Otherwise someone may be liste
   </data>
   <data name="Status_VpsUploadingPercent" xml:space="preserve">
     <value>Uploading to your VPS… {0:0}%</value>
+  </data>
+  <data name="Status_VpsBackingUp" xml:space="preserve">
+    <value>Backing up the world on your VPS…</value>
   </data>
   <data name="Status_VpsDownloading" xml:space="preserve">
     <value>Bringing the world back from your VPS…</value>

@@ -618,9 +618,29 @@ public sealed partial class BackupStore(TimeProvider clock)
         name.Length > 0 && name != "." && name != ".." && name.IndexOfAny(Path.GetInvalidFileNameChars()) < 0
         && name.IndexOfAny(['/', '\\', ':']) < 0;
 
+    /// <summary>
+    /// A new backup's file name for now, with <paramref name="extension"/> (".zip" here, ".tar.gz" on a VPS): the
+    /// first of "time_reason", "time_reason-2", ... that <paramref name="taken"/> says is free.
+    /// </summary>
+    public string NewFileName(BackupReason reason, string extension, Func<string, bool> taken)
+    {
+        var baseName = BaseName(clock.GetLocalNow(), reason);
+        for (var n = 1; ; n++)
+        {
+            var name = (n == 1 ? baseName : $"{baseName}-{n}") + extension;
+            if (!taken(name))
+            {
+                return name;
+            }
+        }
+    }
+
+    private static string BaseName(DateTimeOffset localNow, BackupReason reason) =>
+        $"{localNow.ToString(TimestampFormat, CultureInfo.InvariantCulture)}_{reason.ToString().ToLowerInvariant()}";
+
     private static string UniquePath(string dir, DateTimeOffset localNow, BackupReason reason)
     {
-        var baseName = $"{localNow.ToString(TimestampFormat, CultureInfo.InvariantCulture)}_{reason.ToString().ToLowerInvariant()}";
+        var baseName = BaseName(localNow, reason);
         for (var n = 1; ; n++)
         {
             var path = Path.Combine(dir, (n == 1 ? baseName : $"{baseName}-{n}") + ".zip");
@@ -631,7 +651,7 @@ public sealed partial class BackupStore(TimeProvider clock)
         }
     }
 
-    /// <summary>Reads the time and reason from a backup's file name; false for a zip WaNut did not name.</summary>
+    /// <summary>Reads the time and reason from a backup's file name (.zip, or .tar.gz on a VPS); false for one WaNut did not name.</summary>
     public bool TryParseName(string fileName, out DateTimeOffset createdAt, out BackupReason reason)
     {
         createdAt = default;
@@ -664,6 +684,6 @@ public sealed partial class BackupStore(TimeProvider clock)
         }
     }
 
-    [GeneratedRegex(@"^(?<time>\d{4}-\d{2}-\d{2}_\d{2}-\d{2}-\d{2})_(?<reason>[a-z]+)(-\d+)?\.zip$", RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"^(?<time>\d{4}-\d{2}-\d{2}_\d{2}-\d{2}-\d{2})_(?<reason>[a-z]+)(-\d+)?(\.zip|\.tar\.gz)$", RegexOptions.CultureInvariant)]
     private static partial Regex NamePattern();
 }
