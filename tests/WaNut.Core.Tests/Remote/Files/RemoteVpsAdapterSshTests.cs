@@ -297,6 +297,66 @@ public sealed class RemoteVpsAdapterSshTests : IAsyncLifetime
         Assert.Equal("[]", (await files.ReadAllTextAsync(Core.Mods.ModLibrary.RecordsFileName)).Trim());
     }
 
+    [Fact]
+    public async Task ServerFolderBackups_OverSsh_CreateRestoreAndCleanUpOnTheVps()
+    {
+        await using var files = await RemoteVpsAdapter.OpenAsync(_session, _root);
+        await files.WriteAllTextAsync("server.properties", "level-name=it's $(x)\n");
+        await files.WriteAllTextAsync("it's $(x)/level.dat", "old");
+        await files.WriteAllTextAsync("it's $(x)_nether/DIM-1/r.mca", "old-nether");
+        var clock = new FakeClock(new DateTimeOffset(2026, 11, 29, 9, 0, 0, TimeSpan.Zero));
+        var backups = new Core.Backups.ServerFolderBackups(new Core.Backups.BackupStore(clock));
+        var backup = await backups.CreateAsync(files, Core.Backups.BackupReason.Manual);
+        clock.Advance(TimeSpan.FromMinutes(1));
+        await files.WriteAllTextAsync("it's $(x)/level.dat", "new");
+        await files.DeleteBatchAsync(["it's $(x)_nether"]);
+        await files.WriteAllTextAsync("it's $(x)_the_end/DIM1/r.mca", "end only in new");
+
+        var safety = await backups.RestoreAsync(files, backup!);
+
+        Assert.Equal("old", await files.ReadAllTextAsync("it's $(x)/level.dat"));
+        Assert.Equal("old-nether", await files.ReadAllTextAsync("it's $(x)_nether/DIM-1/r.mca"));
+        Assert.False(await files.ExistsAsync("it's $(x)_the_end"));
+        Assert.Equal(Core.Backups.BackupReason.Restore, safety!.Reason);
+        Assert.DoesNotContain(await files.ListDirectoryAsync(string.Empty), n => n.Name.StartsWith(".wanut-", StringComparison.Ordinal));
+
+        // Safety copies don't count toward the keep count; a newer manual one pushes the first out.
+        clock.Advance(TimeSpan.FromMinutes(1));
+        await backups.CreateAsync(files, Core.Backups.BackupReason.Manual);
+        var removed = await backups.CleanupAsync(files, new Core.Backups.BackupRules { KeepCount = 1 }, clock.GetUtcNow());
+        Assert.Equal([backup!.FilePath], removed.Select(b => b.FilePath));
+    }
+
+    [Fact]
+    public async Task ReplaceFoldersFromArchiveAsync_DamagedOrLinkedArchive_LeavesTheWorld()
+    {
+        await using var files = await RemoteVpsAdapter.OpenAsync(_session, _root);
+        await files.WriteAllTextAsync("server.properties", "x");
+        await files.WriteAllTextAsync("world/level.dat", "live");
+        await files.WriteAllTextAsync("backups/bad.tar.gz", "not a tar");
+        await _session.RunAsync($"cd {RemoteShell.Home(_root)} && mkdir -p t && ln -s /etc t/world && tar -czf backups/link.tar.gz -C t world && rm -rf t");
+
+        await Assert.ThrowsAsync<InvalidDataException>(() => files.ReplaceFoldersFromArchiveAsync("backups/bad.tar.gz", ["world"]));
+        await Assert.ThrowsAsync<InvalidDataException>(() => files.ReplaceFoldersFromArchiveAsync("backups/link.tar.gz", ["world"]));
+        await Assert.ThrowsAsync<FileNotFoundException>(() => files.ReplaceFoldersFromArchiveAsync("backups/none.tar.gz", ["world"]));
+        await Assert.ThrowsAsync<ArgumentException>(() => files.ReplaceFoldersFromArchiveAsync("backups/bad.tar.gz", ["../x"]));
+
+        Assert.Equal("live", await files.ReadAllTextAsync("world/level.dat"));
+        Assert.DoesNotContain(await files.ListDirectoryAsync(string.Empty), n => n.Name.StartsWith(".wanut-", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task ReplaceFoldersFromArchiveAsync_NoServerFiles_Refused()
+    {
+        await using var files = await RemoteVpsAdapter.OpenAsync(_session, _root);
+        await files.WriteAllTextAsync("world/level.dat", "live");
+        var archive = await files.CreateArchiveAsync(["world"], "backups/w.tar.gz");
+
+        var e = await Assert.ThrowsAsync<WorkspaceRootException>(() => files.ReplaceFoldersFromArchiveAsync(archive, ["world"]));
+
+        Assert.Equal(WorkspaceRootProblem.NoServerFiles, e.Problem);
+    }
+
     private static string Sha512(string text) =>
         Convert.ToHexStringLower(System.Security.Cryptography.SHA512.HashData(System.Text.Encoding.UTF8.GetBytes(text)));
 

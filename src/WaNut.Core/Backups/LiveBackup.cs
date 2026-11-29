@@ -14,9 +14,14 @@ public static class LiveBackup
     // Servers running side by side share one disk: their backups take turns, and saving stays on while one waits.
     private static readonly SemaphoreSlim OneAtATime = new(1, 1);
 
-    public static async Task<BackupInfo?> CreateAsync(
+    public static Task<BackupInfo?> CreateAsync(
         BackupStore store, string instanceDir, IServerConsole console, BackupReason reason,
-        IProgress<double>? progress = null, TimeSpan? saveTimeout = null, CancellationToken cancellationToken = default)
+        IProgress<double>? progress = null, TimeSpan? saveTimeout = null, CancellationToken cancellationToken = default) =>
+        CreateAsync(console, token => store.CreateAsync(instanceDir, reason, progress, token), saveTimeout, cancellationToken);
+
+    /// <summary>The same pause around any backup, such as one packed on the VPS (<see cref="ServerFolderBackups"/>).</summary>
+    public static async Task<BackupInfo?> CreateAsync(
+        IServerConsole console, Func<CancellationToken, Task<BackupInfo?>> create, TimeSpan? saveTimeout = null, CancellationToken cancellationToken = default)
     {
         var saved = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         void OnLine(string line)
@@ -42,7 +47,7 @@ public static class LiveBackup
                 throw new BackupException(BackupProblem.SaveNotConfirmed, "save-all flush");
             }
 
-            return await store.CreateAsync(instanceDir, reason, progress, cancellationToken);
+            return await create(cancellationToken);
         }
         finally
         {

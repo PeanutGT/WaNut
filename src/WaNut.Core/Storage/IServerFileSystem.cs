@@ -44,4 +44,15 @@ public interface IServerFileSystem : IAsyncDisposable
     /// <summary>The SHA-512 of each file, lower-case hex, in the order given. A VPS works them out itself, so nothing is downloaded.</summary>
     /// <exception cref="FileNotFoundException">One of the files doesn't exist.</exception>
     Task<IReadOnlyList<string>> HashSha512Async(IReadOnlyList<string> relativePaths, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Puts the top-level <paramref name="folderNames"/> from a .tar.gz in the server folder in place of the ones there
+    /// now (a world restore). The whole archive is unpacked into a staging folder first, so a damaged one changes
+    /// nothing; then the current folders are moved aside, the new ones moved in, and the old ones deleted. A name the
+    /// archive doesn't have is removed. If a move fails, the old folders are put back.
+    /// </summary>
+    /// <exception cref="FileNotFoundException">The archive doesn't exist.</exception>
+    /// <exception cref="InvalidDataException">The archive can't be read or holds none of the folders.</exception>
+    /// <exception cref="IOException">A folder is on another disk (a mount point), so it can't be swapped by renaming.</exception>
+    Task ReplaceFoldersFromArchiveAsync(string archiveRelativePath, IReadOnlyList<string> folderNames, CancellationToken cancellationToken = default);
 }

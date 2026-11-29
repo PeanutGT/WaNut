@@ -16,20 +16,29 @@ namespace WaNut.App.ViewModels;
 /// <summary>
 /// The Backups tab: the list of world backups, "Back up now" and restore. Restores and world changes only run while
 /// the server is stopped, because a running server keeps writing its world; a running server is backed up with
-/// saving paused (<see cref="LiveBackup"/>).
+/// saving paused (<see cref="LiveBackup"/>). While the newest files are on the VPS (<see cref="ServerViewModel.EditsOnVps"/>)
+/// the list, new backups and restores are the VPS's own (<see cref="ServerFolderBackups"/>); nothing comes back first.
 /// </summary>
 public sealed partial class BackupsViewModel : ObservableObject
 {
     private readonly ServerViewModel _server;
     private readonly BackupStore _store;
     private readonly IDialogService _dialogs;
+    private readonly ServerFolderBackups _vpsBackups;
     private Task? _liveBackup;
+
+    /// <summary>Counts reloads, so an older VPS listing that answers late doesn't replace a newer one.</summary>
+    private int _reloads;
+
+    /// <summary>Which copy the list last came from, so only a real switch rereads it.</summary>
+    private bool _listedOnVps;
 
     public BackupsViewModel(ServerViewModel server, BackupStore store, AppSettingsViewModel app, IDialogService dialogs)
     {
         _server = server;
         _store = store;
         _dialogs = dialogs;
+        _vpsBackups = new ServerFolderBackups(store);
         App = app;
         Reload();
     }
@@ -60,9 +69,22 @@ public sealed partial class BackupsViewModel : ObservableObject
 
     public bool ShowStopToChange => _server.IsRunning;
 
-    /// <summary>"Back up now" works while stopped, and while online by pausing saving (not on a VPS: the copy here is older).</summary>
+    /// <summary>Backups are the VPS's own (<see cref="ServerViewModel.EditsOnVps"/>).</summary>
+    private bool OnTheVps => _server.EditsOnVps;
+
+    /// <summary>Above the list while it shows the VPS's backups.</summary>
+    public bool ShowVpsNote => OnTheVps;
+
+    /// <summary>
+    /// "Back up now" works while stopped, and while online by pausing saving: here, or on the VPS while its copy is
+    /// the newest (a VPS run whose files come back can't be backed up here: this copy is older).
+    /// </summary>
     public bool CanBackUpNow => !IsWorking && !_server.IsPreparing
-        && (_server.Status == ServerStatus.Stopped || (_server.Status == ServerStatus.Online && _server.Process is not null and not Core.Remote.Run.RemoteServer));
+        && (_server.Status == ServerStatus.Stopped
+            || (_server.Status == ServerStatus.Online && _server.Process is { } process && (OnTheVps || process is not Core.Remote.Run.RemoteServer)));
+
+    /// <summary>World changes from other worlds or a fresh one, and opening the folder, only work on this PC's copy for now.</summary>
+    public bool CanChangeHere => CanChange && !OnTheVps;
 
     public string WorkText => Working switch
     {
@@ -75,6 +97,14 @@ public sealed partial class BackupsViewModel : ObservableObject
 
     public void Reload()
     {
+        var reload = ++_reloads;
+        _listedOnVps = OnTheVps;
+        if (OnTheVps)
+        {
+            _ = ReloadFromVpsAsync(reload);
+            return;
+        }
+
         try
         {
             // Only backups that came or went change, so the list animates just those rows.
@@ -87,6 +117,43 @@ public sealed partial class BackupsViewModel : ObservableObject
         }
 
         OnPropertyChanged(nameof(TotalSizeText));
+    }
+
+    private async Task ReloadFromVpsAsync(int reload)
+    {
+        IReadOnlyList<BackupInfo> backups;
+        try
+        {
+            await using var files = await _server.OpenVpsFilesAsync(CancellationToken.None);
+            backups = await _vpsBackups.ListAsync(files);
+        }
+        catch (Exception e) when (ServerController.IsVpsProblem(e))
+        {
+            if (reload == _reloads)
+            {
+                ErrorText = string.Format(Text.Get("Backups_ListFailed"), ServerController.VpsMessage(e));
+            }
+
+            return;
+        }
+
+        if (reload == _reloads && OnTheVps)
+        {
+            ListSync.Sync(Items, backups, b => b.FilePath, i => i.Info.FilePath, b => new BackupItemViewModel(b),
+                StringComparer.Ordinal, isCurrent: (i, b) => i.Info == b);
+            OnPropertyChanged(nameof(TotalSizeText));
+        }
+    }
+
+    /// <summary>The newest files went to the VPS or came back: the list shows the other copy's backups now.</summary>
+    internal void OnVpsStateChanged()
+    {
+        OnPropertyChanged(nameof(ShowVpsNote));
+        OnServerStatusChanged();
+        if (OnTheVps != _listedOnVps && !IsWorking)
+        {
+            Reload();
+        }
     }
 
     /// <summary>The tab was opened: rescan, since backups may have been added or removed in Explorer, and drop old messages.</summary>
@@ -107,7 +174,9 @@ public sealed partial class BackupsViewModel : ObservableObject
         OnPropertyChanged(nameof(CanChange));
         OnPropertyChanged(nameof(ShowStopToChange));
         OnPropertyChanged(nameof(CanBackUpNow));
+        OnPropertyChanged(nameof(CanChangeHere));
         BackUpNowCommand.NotifyCanExecuteChanged();
+        OpenFolderCommand.NotifyCanExecuteChanged();
         RestoreCommand.NotifyCanExecuteChanged();
         ReplaceWorldCommand.NotifyCanExecuteChanged();
         ResetWorldCommand.NotifyCanExecuteChanged();
@@ -116,7 +185,7 @@ public sealed partial class BackupsViewModel : ObservableObject
     }
 
     /// <summary>"Replace with another world": imports a single-player world over this one, backing it up first.</summary>
-    [RelayCommand(CanExecute = nameof(CanChange))]
+    [RelayCommand(CanExecute = nameof(CanChangeHere))]
     private void ReplaceWorld()
     {
         ErrorText = null;
@@ -132,7 +201,7 @@ public sealed partial class BackupsViewModel : ObservableObject
     }
 
     /// <summary>"Start a new world": backs the world up, deletes it and sets the seed and world type for the new one. Settings stay.</summary>
-    [RelayCommand(CanExecute = nameof(CanChange))]
+    [RelayCommand(CanExecute = nameof(CanChangeHere))]
     private async Task ResetWorldAsync()
     {
         ErrorText = null;
@@ -150,13 +219,46 @@ public sealed partial class BackupsViewModel : ObservableObject
         });
     }
 
-    [RelayCommand(CanExecute = nameof(CanChange))]
+    [RelayCommand(CanExecute = nameof(CanChangeHere))]
     private void ExportWorld() => Export(null);
 
     [RelayCommand(CanExecute = nameof(CanExportBackup))]
-    private void ExportBackup(BackupItemViewModel? item) => Export(item?.Info);
+    private Task ExportBackupAsync(BackupItemViewModel? item)
+    {
+        if (item is null)
+        {
+            return Task.CompletedTask;
+        }
 
-    private bool CanExportBackup(BackupItemViewModel? item) => item is not null && CanChange;
+        if (!OnTheVps)
+        {
+            Export(item.Info);
+            return Task.CompletedTask;
+        }
+
+        return DownloadFromVpsAsync(item.Info);
+    }
+
+    /// <summary>On the VPS a backup can be downloaded while the server runs too: it only reads the archive.</summary>
+    private bool CanExportBackup(BackupItemViewModel? item) => item is not null && (CanChange || (OnTheVps && !IsWorking && !_server.IsPreparing));
+
+    /// <summary>Copies a VPS backup to a place on this PC the user picks, as it is (.tar.gz).</summary>
+    private async Task DownloadFromVpsAsync(BackupInfo backup)
+    {
+        ErrorText = null;
+        DoneText = null;
+        if (_dialogs.PickBackupToSave(backup.FileName) is not { } target)
+        {
+            return;
+        }
+
+        await RunAsync(BackupReason.Manual, async progress =>
+        {
+            await using var files = await _server.OpenVpsFilesAsync(CancellationToken.None);
+            await files.DownloadFileAsync(backup.FilePath, target, progress);
+            return string.Format(Text.Get("Backups_SavedFromVps"), target);
+        }, showsSteps: false);
+    }
 
     private void Export(BackupInfo? backup)
     {
@@ -183,6 +285,12 @@ public sealed partial class BackupsViewModel : ObservableObject
 
         await RunAsync(BackupReason.Manual, async progress =>
         {
+            if (OnTheVps)
+            {
+                await using var files = await _server.OpenVpsFilesAsync(CancellationToken.None);
+                return await BackUpOnVpsAsync(files, () => _vpsBackups.CreateAsync(files, BackupReason.Manual));
+            }
+
             var backup = await _store.CreateAsync(_server.InstanceDir, BackupReason.Manual, progress);
             if (backup is null)
             {
@@ -204,6 +312,12 @@ public sealed partial class BackupsViewModel : ObservableObject
 
         _liveBackup = RunAsync(reason, async progress =>
         {
+            if (OnTheVps)
+            {
+                await using var files = await _server.OpenVpsFilesAsync(CancellationToken.None);
+                return await BackUpOnVpsAsync(files, () => LiveBackup.CreateAsync(process, token => _vpsBackups.CreateAsync(files, reason, cancellationToken: token)));
+            }
+
             var backup = await LiveBackup.CreateAsync(_store, _server.InstanceDir, process, reason, progress);
             if (backup is null)
             {
@@ -216,6 +330,26 @@ public sealed partial class BackupsViewModel : ObservableObject
         return _liveBackup;
     }
 
+    /// <summary>Makes a backup on the VPS, then applies the keep rules there; an old one that won't delete is tried next time.</summary>
+    private async Task<string> BackUpOnVpsAsync(Core.Storage.IServerFileSystem files, Func<Task<BackupInfo?>> create)
+    {
+        if (await create() is null)
+        {
+            return Text.Get("Backups_NoWorldYet");
+        }
+
+        try
+        {
+            await _vpsBackups.CleanupAsync(files, App.BackupRules, DateTimeOffset.Now);
+        }
+        catch (Exception e) when (ServerController.IsVpsProblem(e))
+        {
+            ErrorText = string.Format(Text.Get("Backups_CleanupFailed"), ServerController.VpsMessage(e));
+        }
+
+        return Text.Get("Backups_Done");
+    }
+
     /// <summary>Completes once a backup of the running server is done, so a stop never saves while files are copied.</summary>
     internal Task WaitForLiveBackupAsync() => _liveBackup ?? Task.CompletedTask;
 
@@ -224,6 +358,12 @@ public sealed partial class BackupsViewModel : ObservableObject
     {
         if (item is null)
         {
+            return;
+        }
+
+        if (OnTheVps)
+        {
+            await RestoreOnVpsAsync(item);
             return;
         }
 
@@ -254,6 +394,22 @@ public sealed partial class BackupsViewModel : ObservableObject
     }
 
     private bool CanRestore(BackupItemViewModel? item) => item is not null && CanChange;
+
+    /// <summary>On the VPS the whole world comes back; picking only some dimensions works on this PC's copy for now.</summary>
+    private async Task RestoreOnVpsAsync(BackupItemViewModel item)
+    {
+        if (_dialogs.AskRestore(_server.Name, item.DateText, []) is null)
+        {
+            return;
+        }
+
+        await RunAsync(BackupReason.Restore, async _ =>
+        {
+            await using var files = await _server.OpenVpsFilesAsync(CancellationToken.None);
+            await _vpsBackups.RestoreAsync(files, item.Info);
+            return string.Format(Text.Get("Backups_Restored"), item.DateText);
+        });
+    }
 
     /// <summary>Picks the folder every backup is also copied to, starting from OneDrive when there is one.</summary>
     [RelayCommand]
@@ -286,7 +442,7 @@ public sealed partial class BackupsViewModel : ObservableObject
     /// <summary>The "Use OneDrive" button only shows when OneDrive is set up and not already chosen.</summary>
     public bool CanUseOneDrive => BackupCopyService.SuggestedFolder() is { } dir && !string.Equals(dir, App.BackupCopyDir, StringComparison.OrdinalIgnoreCase);
 
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(CanOpenFolder))]
     private void OpenFolder()
     {
         var dir = BackupStore.BackupsDir(_server.InstanceDir);
@@ -301,7 +457,10 @@ public sealed partial class BackupsViewModel : ObservableObject
         }
     }
 
-    private async Task RunAsync(BackupReason reason, Func<IProgress<double>, Task<string>> work)
+    /// <summary>The backups folder on this PC holds none of the VPS's backups.</summary>
+    private bool CanOpenFolder() => !OnTheVps;
+
+    private async Task RunAsync(BackupReason reason, Func<IProgress<double>, Task<string>> work, bool showsSteps = true)
     {
         ErrorText = null;
         DoneText = null;
@@ -310,7 +469,7 @@ public sealed partial class BackupsViewModel : ObservableObject
         _server.OnBackupWorkChanged();
 
         // A backup shows its steps in the loading strip; restoring and resetting the world do not.
-        var showsSteps = reason is BackupReason.Manual or BackupReason.Scheduled;
+        showsSteps = showsSteps && reason is BackupReason.Manual or BackupReason.Scheduled;
         if (showsSteps)
         {
             _server.Steps.Begin(StepLists.ForBackup(_server.IsRunning));
@@ -333,9 +492,9 @@ public sealed partial class BackupsViewModel : ObservableObject
         {
             ErrorText = Text.Get($"Backups_Problem_{e.Problem}");
         }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidOperationException)
+        catch (Exception e) when (ServerController.IsVpsProblem(e))
         {
-            ErrorText = string.Format(Text.Get(reason == BackupReason.Restore ? "Backups_RestoreFailed" : "Backups_Failed"), e.Message);
+            ErrorText = string.Format(Text.Get(reason == BackupReason.Restore ? "Backups_RestoreFailed" : "Backups_Failed"), ServerController.VpsMessage(e));
         }
         finally
         {

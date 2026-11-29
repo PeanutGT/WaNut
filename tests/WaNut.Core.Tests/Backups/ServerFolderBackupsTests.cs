@@ -1,0 +1,112 @@
+using WaNut.Core.Backups;
+using WaNut.Core.Storage;
+using WaNut.Core.Tests.TestSupport;
+
+namespace WaNut.Core.Tests.Backups;
+
+/// <summary>Through the local adapter; the VPS side runs the same steps in RemoteVpsAdapterSshTests.</summary>
+public sealed class ServerFolderBackupsTests : IDisposable
+{
+    private readonly TempDir _dir = new();
+    private readonly FakeClock _clock = new(new DateTimeOffset(2026, 11, 29, 9, 30, 0, TimeSpan.Zero));
+    private readonly ServerFolderBackups _backups;
+    private readonly LocalFileSystemAdapter _files;
+
+    public ServerFolderBackupsTests()
+    {
+        _backups = new ServerFolderBackups(new BackupStore(_clock));
+        _files = new LocalFileSystemAdapter(_dir.Path);
+    }
+
+    public void Dispose() => _dir.Dispose();
+
+    private async Task WorldAsync(string level, string content)
+    {
+        await _files.WriteAllTextAsync("server.properties", "level-name=" + level + "\n");
+        await _files.WriteAllTextAsync(level + "/level.dat", content);
+        await _files.WriteAllTextAsync(level + "_nether/DIM-1/r.mca", content + "-nether");
+    }
+
+    [Fact]
+    public async Task CreateAsync_PacksWorldAndExtrasAndLists()
+    {
+        await WorldAsync("world", "one");
+        await _files.WriteAllTextAsync("mods/a.jar", "a");
+
+        var first = await _backups.CreateAsync(_files, BackupReason.ModUpdate, ["mods"]);
+        var second = await _backups.CreateAsync(_files, BackupReason.Manual);
+
+        Assert.Equal("backups/2026-11-29_09-30-00_modupdate.tar.gz", first!.FilePath);
+        Assert.Equal("backups/2026-11-29_09-30-00_manual.tar.gz", second!.FilePath);
+        Assert.Equal(BackupReason.ModUpdate, first.Reason);
+        Assert.True(first.SizeBytes > 0);
+        Assert.Equal(2, (await _backups.ListAsync(_files)).Count);
+    }
+
+    [Fact]
+    public async Task CreateAsync_NoWorld_ReturnsNull()
+    {
+        await _files.WriteAllTextAsync("server.properties", "level-name=world\n");
+
+        Assert.Null(await _backups.CreateAsync(_files, BackupReason.Manual));
+        Assert.Empty(await _backups.ListAsync(_files));
+    }
+
+    [Fact]
+    public async Task CreateAsync_UnsafeLevelName_Refused()
+    {
+        await _files.WriteAllTextAsync("server.properties", "level-name=../x\n");
+
+        var e = await Assert.ThrowsAsync<BackupException>(() => _backups.CreateAsync(_files, BackupReason.Manual));
+
+        Assert.Equal(BackupProblem.UnsafeWorldName, e.Problem);
+    }
+
+    [Fact]
+    public async Task RestoreAsync_PutsWorldBackAndKeepsASafetyBackup()
+    {
+        await WorldAsync("world", "old");
+        var backup = await _backups.CreateAsync(_files, BackupReason.Manual);
+        _clock.Advance(TimeSpan.FromMinutes(1));
+        await WorldAsync("world", "new");
+        await _files.WriteAllTextAsync("world/extra.dat", "only in new");
+
+        var safety = await _backups.RestoreAsync(_files, backup!);
+
+        Assert.Equal("old", await _files.ReadAllTextAsync("world/level.dat"));
+        Assert.Equal("old-nether", await _files.ReadAllTextAsync("world_nether/DIM-1/r.mca"));
+        Assert.False(await _files.ExistsAsync("world/extra.dat"));
+        Assert.Equal(BackupReason.Restore, safety!.Reason);
+        Assert.DoesNotContain(await _files.ListDirectoryAsync(string.Empty), n => n.Name.StartsWith(".wanut-", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task RestoreAsync_DamagedArchive_LeavesWorld()
+    {
+        await WorldAsync("world", "live");
+        await _files.WriteAllTextAsync("backups/2026-11-01_10-00-00_manual.tar.gz", "not a tar");
+        var backup = (await _backups.ListAsync(_files)).Single();
+
+        var e = await Assert.ThrowsAsync<BackupException>(() => _backups.RestoreAsync(_files, backup));
+
+        Assert.Equal(BackupProblem.DamagedBackup, e.Problem);
+        Assert.Equal("live", await _files.ReadAllTextAsync("world/level.dat"));
+        Assert.DoesNotContain(await _files.ListDirectoryAsync(string.Empty), n => n.Name.StartsWith(".wanut-", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task CleanupAsync_DeletesPastTheKeepCount()
+    {
+        await WorldAsync("world", "w");
+        for (var i = 0; i < 4; i++)
+        {
+            await _backups.CreateAsync(_files, BackupReason.Manual);
+            _clock.Advance(TimeSpan.FromHours(1));
+        }
+
+        var removed = await _backups.CleanupAsync(_files, new BackupRules { KeepCount = 2, MaxAgeDays = 30 }, _clock.GetUtcNow());
+
+        Assert.Equal(2, removed.Count);
+        Assert.Equal(["backups/2026-11-29_12-30-00_manual.tar.gz", "backups/2026-11-29_11-30-00_manual.tar.gz"], (await _backups.ListAsync(_files)).Select(b => b.FilePath));
+    }
+}

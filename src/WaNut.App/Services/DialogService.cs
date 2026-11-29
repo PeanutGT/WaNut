@@ -139,6 +139,12 @@ public sealed class DialogService(IServiceProvider services) : IDialogService
         return dialog.ShowDialog(ActiveWindow()) == true ? dialog.FileName : null;
     }
 
+    public string? PickBackupToSave(string fileName)
+    {
+        var dialog = new SaveFileDialog { Title = Text.Get("Backups_SaveFromVpsTitle"), Filter = Text.Get("Backups_TarFilter"), FileName = fileName, DefaultExt = ".tar.gz" };
+        return dialog.ShowDialog(ActiveWindow()) == true ? dialog.FileName : null;
+    }
+
     public VpsProfile? ShowVps(VpsProfile? existing)
     {
         var window = services.GetRequiredService<VpsWindow>();

@@ -14,7 +14,7 @@ public static class RemoteFileCommands
     /// <summary>A path to delete goes through a link that leaves the server folder.</summary>
     public const int OutsideExit = 4;
 
-    /// <summary>Delete: the folder has none of <see cref="WorkspaceRootGuard.Markers"/>. Archive: a target is missing.</summary>
+    /// <summary>Delete and replace folders: the folder has none of <see cref="WorkspaceRootGuard.Markers"/>. Archive: a target is missing.</summary>
     public const int MissingExit = 5;
 
     /// <summary>The folder's real path is no longer the one that was opened.</summary>
@@ -119,6 +119,50 @@ public static class RemoteFileCommands
             "command -v sha512sum >/dev/null 2>&1 || exit " + NoCommandExit + "; " +
             "for f; do [ -f \"$f\" ] || exit " + NotFoundExit + "; h=$(sha512sum < \"$f\") || exit 1; printf '%s\\n' \"${h%% *}\"; done";
         return Sh($"{Enter(root)}; sh -c {RemoteShell.Quote(perFile)} sh {string.Join(' ', files.Select(RemoteShell.Quote))}");
+    }
+
+    /// <summary>Replace folders: the archive can't be unpacked, or holds none of the folders (or holds one as a link).</summary>
+    public const int DamagedExit = 9;
+
+    /// <summary>Replace folders: a folder is on another filesystem (a mount point), so it can't be swapped by renaming.</summary>
+    public const int CrossDeviceExit = 10;
+
+    /// <summary>
+    /// Swaps the top-level <paramref name="names"/> (checked plain names) for the ones in the .tar.gz at
+    /// <paramref name="archive"/>. Unpacks everything into <paramref name="stage"/> first and checks it, so a damaged
+    /// archive changes nothing; refuses a folder that sits on another filesystem, since only a rename on one
+    /// filesystem is quick and safe. Then moves the current folders into the stage, moves the new ones in, and deletes
+    /// the stage. A failed move puts every old folder back. Every step happens inside <paramref name="root"/>.
+    /// </summary>
+    /// <param name="root">The real absolute path from <see cref="Resolve"/>.</param>
+    /// <param name="stage">A new ".wanut-restore-..." name at the top of the server folder.</param>
+    public static string ReplaceFolders(string root, string archive, IReadOnlyList<string> names, string stage)
+    {
+        // Index i stands for names[i] in marker file names, so no folder name is ever pasted into a path unquoted.
+        var perName = names.Select((name, i) => (Name: RemoteShell.Quote(name), Index: i)).ToList();
+        string Each(Func<string, int, string> body) => string.Concat(perName.Select(p => body(p.Name, p.Index)));
+
+        var rollback =
+            "rollback() { " +
+            Each((n, i) => $"[ -e \"$st/in-{i}\" ] && rm -rf -- {n}; ") +
+            Each((n, _) => $"if [ -e \"$st/old/\"{n} ] || [ -L \"$st/old/\"{n} ]; then rm -rf -- {n}; mv -- \"$st/old/\"{n} {n}; fi; ") +
+            "exit 1; }; ";
+
+        return Sh(
+            $"{Enter(root)}; st={RemoteShell.Quote(stage)}; a={RemoteShell.Quote(archive)}; " +
+            $"{{ [ -f server.properties ] || [ -f eula.txt ] || [ -d libraries ]; }} || exit {MissingExit}; " +
+            $"[ -f \"$a\" ] || exit {NotFoundExit}; " +
+            "dev=$(stat -c %d .) || exit 1; " +
+            Each((n, _) => $"if [ -e {n} ]; then [ \"$(stat -c %d -- {n})\" = \"$dev\" ] || exit {CrossDeviceExit}; fi; ") +
+            "mkdir -- \"$st\" && mkdir -- \"$st/new\" \"$st/old\" || exit 1; " +
+            $"tar -xzf \"$a\" -C \"$st/new\" --no-same-owner || {{ rm -rf -- \"$st\"; exit {DamagedExit}; }}; " +
+            "found=0; " +
+            Each((n, _) => $"if [ -L \"$st/new/\"{n} ]; then rm -rf -- \"$st\"; exit {DamagedExit}; fi; [ -d \"$st/new/\"{n} ] && found=1; ") +
+            $"[ $found = 1 ] || {{ rm -rf -- \"$st\"; exit {DamagedExit}; }}; " +
+            rollback +
+            Each((n, _) => $"if [ -e {n} ] || [ -L {n} ]; then mv -- {n} \"$st/old/\"{n} || rollback; fi; ") +
+            Each((n, i) => $"if [ -d \"$st/new/\"{n} ]; then mv -- \"$st/new/\"{n} {n} && : > \"$st/in-{i}\" || rollback; fi; ") +
+            "rm -rf -- \"$st\"; exit 0");
     }
 
     /// <summary>Enters the folder and checks it is still the real path that was opened.</summary>

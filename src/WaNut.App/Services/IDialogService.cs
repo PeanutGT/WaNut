@@ -77,4 +77,7 @@ public interface IDialogService
 
     /// <summary>Asks where to save a .zip file. Returns null if the user cancelled.</summary>
     string? PickZipToSave(string fileName);
+
+    /// <summary>Asks where to save a backup .tar.gz copied from a VPS. Returns null if the user cancelled.</summary>
+    string? PickBackupToSave(string fileName);
 }

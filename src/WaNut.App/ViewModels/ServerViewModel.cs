@@ -338,13 +338,16 @@ public sealed partial class ServerViewModel : ObservableObject
     }
 
     /// <summary>
-    /// The Mods tab works straight on the VPS copy while it is the newest: nothing comes back first. Also while the
-    /// server runs there, since Linux doesn't lock the jars; a change loads on the next start.
+    /// The Mods and Backups tabs work straight on the VPS copy while it is the newest: nothing comes back first. Mods
+    /// also change while the server runs there, since Linux doesn't lock the jars; a change loads on the next start.
     /// </summary>
-    public bool ModsOnVps => FilesOnVps && RunsOnVps && !IsPreparing;
+    public bool EditsOnVps => FilesOnVps && RunsOnVps && !IsPreparing;
 
-    /// <summary>The Mods tab can change jars: here, or on the VPS (<see cref="ModsOnVps"/>).</summary>
-    public bool CanEditMods => CanEditFiles || ModsOnVps;
+    /// <summary>The Mods tab can change jars: here, or on the VPS (<see cref="EditsOnVps"/>).</summary>
+    public bool CanEditMods => CanEditFiles || EditsOnVps;
+
+    /// <summary>The Backups tab can back up and restore: here, or on the VPS (<see cref="EditsOnVps"/>).</summary>
+    public bool CanEditBackups => CanEditFiles || EditsOnVps;
 
     /// <summary>Opens this server's folder on its VPS; dispose it to close the connection.</summary>
     internal Task<Core.Storage.IServerFileSystem> OpenVpsFilesAsync(CancellationToken cancellationToken) => _controller.OpenVpsFilesAsync(this, cancellationToken);
@@ -372,8 +375,9 @@ public sealed partial class ServerViewModel : ObservableObject
         OnPropertyChanged(nameof(FilesOnVps));
         OnPropertyChanged(nameof(CanEditFiles));
         OnPropertyChanged(nameof(CanEditPlayers));
-        OnPropertyChanged(nameof(ModsOnVps));
+        OnPropertyChanged(nameof(EditsOnVps));
         OnPropertyChanged(nameof(CanEditMods));
+        OnPropertyChanged(nameof(CanEditBackups));
         OnPropertyChanged(nameof(ConfigOnVps));
         OnPropertyChanged(nameof(CanEditSettings));
         OnPropertyChanged(nameof(VpsBannerText));
@@ -386,6 +390,7 @@ public sealed partial class ServerViewModel : ObservableObject
         Files.OnVpsStateChanged();
         Packs.OnVpsStateChanged();
         Mods.OnVpsStateChanged();
+        Backups.OnVpsStateChanged();
 
         // A run (or a change of where the files are) may have changed the settings file, so copy it again next time.
         if (!ConfigOnVps)
@@ -818,8 +823,8 @@ public sealed partial class ServerViewModel : ObservableObject
                 _empty.Update(Status == ServerStatus.Online, Players.Count, now);
                 schedule.Update(Status == ServerStatus.Online, Players.Count, now);
                 var every = Backups.App.BackupScheduleMinutes;
-                // On a VPS the copy here is older than the running world; backups there come in a later step.
-                if (!stopping && every > 0 && !Backups.IsWorking && process is not RemoteServer && schedule.IsDue(now, TimeSpan.FromMinutes(every)))
+                // A VPS run is backed up on the VPS (its world there is the newest); the copy here is older.
+                if (!stopping && every > 0 && !Backups.IsWorking && (process is not RemoteServer || EditsOnVps) && schedule.IsDue(now, TimeSpan.FromMinutes(every)))
                 {
                     schedule.Done(now);
                     AddConsoleLine(Text.Get("Server_ScheduledBackup"));
