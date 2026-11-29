@@ -2,8 +2,10 @@ using System.IO;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using WaNut.App.Resources;
+using WaNut.App.Services;
 using WaNut.Core.Backups;
 using WaNut.Core.Instances;
+using WaNut.Core.Remote.Files;
 using WaNut.Core.Worlds;
 
 namespace WaNut.App.ViewModels;
@@ -52,7 +54,8 @@ public sealed partial class DeleteServerViewModel(InstanceDeleter deleter) : Obs
     {
         _server = server;
         QuestionText = string.Format(Text.Get("Delete_Question"), server.Name);
-        HasWorld = InstanceDeleter.HasWorld(server.InstanceDir);
+        // With the newest files on the VPS the copy here may be older, so a world is assumed: the VPS is checked when deleting.
+        HasWorld = OnVps || InstanceDeleter.HasWorld(server.InstanceDir);
         KeepWorld = HasWorld;
         OnPropertyChanged(string.Empty);
     }
@@ -67,7 +70,15 @@ public sealed partial class DeleteServerViewModel(InstanceDeleter deleter) : Obs
         var deleted = false;
         try
         {
-            KeptZip = await deleter.DeleteAsync(_server.Metadata, KeepWorld && HasWorld, new Progress<double>(f => ProgressFraction = f), _cancellation.Token);
+            var progress = new Progress<double>(f => ProgressFraction = f);
+            var folder = OnVps ? await OpenVpsFolderAsync(_cancellation.Token) : null;
+            await using (folder)
+            {
+                KeptZip = folder is not null
+                    ? await deleter.DeleteAsync(_server.Metadata, KeepWorld && HasWorld, folder, _server.VpsUnitName, progress, _cancellation.Token)
+                    : await deleter.DeleteAsync(_server.Metadata, KeepWorld && HasWorld, progress, _cancellation.Token);
+            }
+
             deleted = true;
         }
         catch (OperationCanceledException)
@@ -82,9 +93,9 @@ public sealed partial class DeleteServerViewModel(InstanceDeleter deleter) : Obs
         {
             ErrorText = Text.Get($"Backups_Problem_{e.Problem}");
         }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException or InvalidOperationException)
+        catch (Exception e) when (e is InvalidDataException || ServerController.IsVpsProblem(e) || e is WorkspaceRootException)
         {
-            ErrorText = string.Format(Text.Get("Delete_Failed"), e.Message);
+            ErrorText = string.Format(Text.Get("Delete_Failed"), ServerController.VpsMessage(e));
         }
         finally
         {
@@ -100,6 +111,22 @@ public sealed partial class DeleteServerViewModel(InstanceDeleter deleter) : Obs
         else if (_closeWhenCancelled)
         {
             CloseRequested?.Invoke(false);
+        }
+    }
+
+    /// <summary>The newest files are on the VPS, so the server is deleted there too.</summary>
+    private bool OnVps => _server.FilesOnVps && _server.RunsOnVps;
+
+    /// <summary>The server's VPS folder, or null when the VPS no longer has it (only the copy here is left then).</summary>
+    private async Task<RemoteVpsAdapter?> OpenVpsFolderAsync(CancellationToken cancellationToken)
+    {
+        try
+        {
+            return (RemoteVpsAdapter)await _server.OpenVpsFilesAsync(cancellationToken);
+        }
+        catch (DirectoryNotFoundException)
+        {
+            return null;
         }
     }
 

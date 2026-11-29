@@ -487,7 +487,7 @@
     <value>備份：{0} 個，共 {1}</value>
   </data>
   <data name="Backups_OnVps" xml:space="preserve">
-    <value>這些備份放在 VPS 上，跟伺服器檔案在一起。備份和還原都直接在 VPS 上做，不用把世界抓回來；按「匯出」可以複製一份到這台電腦。換世界、匯出世界、重置世界要等檔案回到這台電腦後才能用。</value>
+    <value>這些備份放在 VPS 上，跟伺服器檔案在一起。備份、還原、換世界、匯出世界、重置世界都直接在 VPS 上做，不用把世界抓回來；在備份上按「匯出」可以複製一份到這台電腦。</value>
   </data>
   <data name="Backups_SavedFromVps" xml:space="preserve">
     <value>備份已存到 {0}。</value>
@@ -2970,6 +2970,15 @@ WaNut 仍然開著，你的伺服器也繼續執行。如果畫面看起來不�
   </data>
   <data name="Packs_ListFailed" xml:space="preserve">
     <value>無法讀取資料包：{0}</value>
+  </data>
+  <data name="Packs_OnVps" xml:space="preserve">
+    <value>伺服器的檔案在 VPS 上：打開這個分頁時會從 VPS 讀取資源包和資料包，每次變更都會直接送回 VPS。世界本身留在 VPS 上。</value>
+  </data>
+  <data name="Packs_VpsReading" xml:space="preserve">
+    <value>正在從 VPS 讀取資源包…</value>
+  </data>
+  <data name="Packs_VpsFailed" xml:space="preserve">
+    <value>連不上 VPS，資源包沒有更新：{0}。重新打開這個分頁再試一次。</value>
   </data>
   <data name="Packs_StopToChange" xml:space="preserve">
     <value>停止伺服器後才能變更。</value>

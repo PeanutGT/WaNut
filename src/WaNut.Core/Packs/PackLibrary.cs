@@ -5,6 +5,7 @@ using WaNut.Core.Instances;
 using WaNut.Core.Mods;
 using WaNut.Core.Properties;
 using WaNut.Core.Settings;
+using WaNut.Core.Storage;
 
 namespace WaNut.Core.Packs;
 
@@ -31,6 +32,26 @@ public sealed class PackLibrary(ModrinthClient modrinth, FileDownloader download
 
         return Path.Combine(instanceDir, level, "datapacks");
     }
+
+    /// <summary>
+    /// Copies what the Packs tab works on (server.properties, the pack records, the resource packs and merged zip,
+    /// and the world's datapacks folder) from <paramref name="files"/> into <paramref name="instanceDir"/>, for a
+    /// server whose newest files are on its VPS. The rest of the world stays there. Every method here then works on
+    /// those copies; <see cref="PushAsync"/> sends the changes back. Only while the server is stopped.
+    /// </summary>
+    /// <exception cref="InvalidDataException">level-name isn't a plain folder name.</exception>
+    public static async Task PullAsync(IServerFileSystem files, string instanceDir, CancellationToken cancellationToken = default)
+    {
+        await ServerFolderMirror.PullAsync(files, instanceDir, [GameSettingsStore.PropertiesFileName, RecordsFileName], cancellationToken).ConfigureAwait(false);
+        await ServerFolderMirror.PullAsync(files, instanceDir, PackPaths(instanceDir), cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>Sends the copies <see cref="PullAsync"/> made, as changed here, back to <paramref name="files"/>.</summary>
+    public static Task PushAsync(IServerFileSystem files, string instanceDir, CancellationToken cancellationToken = default) =>
+        ServerFolderMirror.PushAsync(files, instanceDir, [GameSettingsStore.PropertiesFileName, RecordsFileName, .. PackPaths(instanceDir)], cancellationToken);
+
+    private static IReadOnlyList<string> PackPaths(string instanceDir) =>
+        [MergedFileName, "resourcepacks", Path.GetRelativePath(instanceDir, DatapacksDir(instanceDir)).Replace(Path.DirectorySeparatorChar, '/')];
 
     /// <summary>Every zip and folder in the datapacks folder; packs copied in by hand show by name.</summary>
     public IReadOnlyList<InstalledPack> ListDatapacks(string instanceDir)

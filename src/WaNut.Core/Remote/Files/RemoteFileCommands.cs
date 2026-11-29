@@ -82,7 +82,7 @@ public static class RemoteFileCommands
     public const int NoCommandExit = 127;
 
     /// <summary>
-    /// Renames <paramref name="from"/> to <paramref name="to"/> (relative, already normalized), creating the target's
+    /// Renames the file or folder <paramref name="from"/> to <paramref name="to"/> (relative, already normalized), creating the target's
     /// folder. Before anything changes, the source's folder and the target's nearest existing folder must really lie
     /// inside <paramref name="root"/>, so a link can't carry a file out of (or into) the server folder. Never replaces.
     /// </summary>
@@ -100,7 +100,7 @@ public static class RemoteFileCommands
             $"case \"$r/\" in {quotedRoot}/*) return 0;; *) return 1;; esac; }}; ";
         return Sh(
             $"{Enter(root)}; {inside}f={f}; t={t}; td={targetFolder}; " +
-            $"{{ [ -f \"$f\" ] || [ -L \"$f\" ]; }} || exit {NotFoundExit}; " +
+            $"{{ [ -e \"$f\" ] || [ -L \"$f\" ]; }} || exit {NotFoundExit}; " +
             "case $f in */*) s=${f%/*};; *) s=.;; esac; " +
             "d=$td; while [ ! -d \"$d\" ]; do case $d in */*) d=${d%/*};; *) d=.;; esac; done; " +
             $"inside \"$s\" && inside \"$d\" || {{ printf '{OutsideMarker}\\n' >&2; exit {OutsideExit}; }}; " +
@@ -163,6 +163,33 @@ public static class RemoteFileCommands
             Each((n, _) => $"if [ -e {n} ] || [ -L {n} ]; then mv -- {n} \"$st/old/\"{n} || rollback; fi; ") +
             Each((n, i) => $"if [ -d \"$st/new/\"{n} ]; then mv -- \"$st/new/\"{n} {n} && : > \"$st/in-{i}\" || rollback; fi; ") +
             "rm -rf -- \"$st\"; exit 0");
+    }
+
+    /// <summary>
+    /// Deletes the whole server folder <paramref name="root"/> (a deleted server). The folder must still be the one
+    /// opened, have a server file (<see cref="WorkspaceRootGuard.Markers"/>), and its parent must still be the one it
+    /// was in. It is first renamed to <paramref name="doomed"/> next to it, so a half-finished delete never looks like a
+    /// server; links inside are removed, never followed. A leftover systemd service file for it goes too, when the
+    /// account may use sudo without a password.
+    /// </summary>
+    /// <param name="root">The real absolute path from <see cref="Resolve"/>, not a top-level folder.</param>
+    /// <param name="doomed">A new plain ".wanut-deleting-..." name.</param>
+    /// <param name="unitName">The server's service name (<see cref="RunnerScript.UnitName"/>), or null.</param>
+    public static string DeleteServerFolder(string root, string doomed, string? unitName)
+    {
+        var parent = root[..root.LastIndexOf('/')];
+        var name = root[(root.LastIndexOf('/') + 1)..];
+        var unit = unitName is null
+            ? string.Empty
+            : $"u=/etc/systemd/system/{RemoteShell.Quote(unitName)}; if [ -f \"$u\" ]; then sudo -n rm -f -- \"$u\" 2>/dev/null && sudo -n systemctl daemon-reload 2>/dev/null; fi; ";
+        return Sh(
+            $"{Enter(root)}; " +
+            $"{{ [ -f server.properties ] || [ -f eula.txt ] || [ -d libraries ]; }} || exit {MissingExit}; " +
+            $"cd .. && [ \"$(pwd -P)\" = {RemoteShell.Quote(parent)} ] || exit {MovedExit}; " +
+            $"{{ [ -e {RemoteShell.Quote(doomed)} ] || [ -L {RemoteShell.Quote(doomed)} ]; }} && exit {ExistsExit}; " +
+            $"mv -- {RemoteShell.Quote(name)} {RemoteShell.Quote(doomed)} || exit 1; " +
+            unit +
+            $"rm -rf -- {RemoteShell.Quote(doomed)} 2>/dev/null; exit 0");
     }
 
     /// <summary>Enters the folder and checks it is still the real path that was opened.</summary>

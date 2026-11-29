@@ -83,8 +83,11 @@ public sealed partial class BackupsViewModel : ObservableObject
         && (_server.Status == ServerStatus.Stopped
             || (_server.Status == ServerStatus.Online && _server.Process is { } process && (OnTheVps || process is not Core.Remote.Run.RemoteServer)));
 
-    /// <summary>World changes from other worlds or a fresh one, and opening the folder, only work on this PC's copy for now.</summary>
-    public bool CanChangeHere => CanChange && !OnTheVps;
+    /// <summary>
+    /// Replacing, exporting and resetting the world: while stopped, here or straight on the VPS (the world is staged on
+    /// this PC and swapped in there, or packed there and downloaded once).
+    /// </summary>
+    public bool CanChangeHere => CanChange;
 
     public string WorkText => Working switch
     {
@@ -213,6 +216,15 @@ public sealed partial class BackupsViewModel : ObservableObject
 
         await RunAsync(BackupReason.Reset, async progress =>
         {
+            if (OnTheVps)
+            {
+                await using var files = await _server.OpenVpsFilesAsync(CancellationToken.None);
+                await _vpsBackups.ResetWorldAsync(files);
+                await Core.Settings.GameSettingsStore.SetWorldGenerationAsync(files, world, _server.Metadata.MinecraftVersion);
+                _server.OnVpsFileEdited(Core.Settings.GameSettingsStore.PropertiesFileName);
+                return Text.Get("Reset_Done");
+            }
+
             await _store.ResetWorldAsync(_server.InstanceDir, progress);
             Core.Settings.GameSettingsStore.SetWorldGeneration(_server.InstanceDir, world, _server.Metadata.MinecraftVersion);
             return Text.Get("Reset_Done");

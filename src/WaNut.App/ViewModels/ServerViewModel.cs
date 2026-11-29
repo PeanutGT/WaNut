@@ -349,6 +349,9 @@ public sealed partial class ServerViewModel : ObservableObject
     /// <summary>The Backups tab can back up and restore: here, or on the VPS (<see cref="EditsOnVps"/>).</summary>
     public bool CanEditBackups => CanEditFiles || EditsOnVps;
 
+    /// <summary>The server's systemd service name on its VPS, removed when the server is deleted; null when it can't have one.</summary>
+    internal string? VpsUnitName => _controller.VpsUnitName(this);
+
     /// <summary>Opens this server's folder on its VPS; dispose it to close the connection.</summary>
     internal Task<Core.Storage.IServerFileSystem> OpenVpsFilesAsync(CancellationToken cancellationToken) => _controller.OpenVpsFilesAsync(this, cancellationToken);
 
@@ -419,8 +422,13 @@ public sealed partial class ServerViewModel : ObservableObject
 
     private bool CanStart() => Status == ServerStatus.Stopped && !IsPreparing && !Backups.IsWorking && !Mods.IsWorking && !Packs.IsWorking;
 
-    /// <summary>Deleting needs the server stopped, its files here, and nothing else working on them.</summary>
-    internal bool CanDelete => Status == ServerStatus.Stopped && !IsPreparing && !Backups.IsWorking && !Mods.IsWorking && !Packs.IsWorking && !FilesOnVps;
+    /// <summary>Changing the files here (a crash fix, a copy): the server stopped, its files here, and nothing else working on them.</summary>
+    internal bool CanDelete => IsIdleAndStopped && !FilesOnVps;
+
+    /// <summary>Deleting: like <see cref="CanDelete"/>, or with the newest files on the VPS, where they are deleted too.</summary>
+    internal bool CanDeleteServer => IsIdleAndStopped && (!FilesOnVps || RunsOnVps);
+
+    private bool IsIdleAndStopped => Status == ServerStatus.Stopped && !IsPreparing && !Backups.IsWorking && !Mods.IsWorking && !Packs.IsWorking;
 
     /// <summary>The folder is gone: let go of the shared services and tell the list.</summary>
     internal void OnDeleted()

@@ -1,5 +1,8 @@
 using System.Globalization;
+using WaNut.Core.Backups;
+using WaNut.Core.Remote.Files;
 using WaNut.Core.Settings;
+using WaNut.Core.Storage;
 using WaNut.Core.Worlds;
 
 namespace WaNut.Core.Instances;
@@ -33,6 +36,69 @@ public sealed class InstanceDeleter(LauncherPaths paths, InstanceStore store, Wo
                 .ConfigureAwait(false);
         }
 
+        await DeleteFolderAsync(server, zip, progress, cancellationToken).ConfigureAwait(false);
+        return zip;
+    }
+
+    /// <summary>True when the server folder in <paramref name="files"/> has a world worth keeping.</summary>
+    public static async Task<bool> HasWorldAsync(IServerFileSystem files, CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            var level = await ServerFolderBackups.LevelNameAsync(files, cancellationToken).ConfigureAwait(false);
+            return await files.ExistsAsync($"{level}/{LevelData.FileName}", cancellationToken).ConfigureAwait(false);
+        }
+        catch (BackupException)
+        {
+            return false;
+        }
+    }
+
+    /// <summary>
+    /// Deletes a server whose newest files are on its VPS: with <paramref name="keepWorld"/> the world there is first
+    /// exported to a zip on this PC; then the VPS folder is deleted, and last the folder here. If the export or the
+    /// VPS delete fails, nothing is deleted. Returns the zip's path, or null.
+    /// </summary>
+    /// <param name="vpsFolder">The server's folder on its VPS, or null when the VPS no longer has one.</param>
+    /// <param name="unitName">The server's systemd service name on the VPS, removed with it; null for none.</param>
+    public async Task<string?> DeleteAsync(
+        InstanceMetadata server, bool keepWorld, RemoteVpsAdapter? vpsFolder, string? unitName,
+        IProgress<double>? progress = null, CancellationToken cancellationToken = default)
+    {
+        SafeInstanceDir(server.Id);
+        string? zip = null;
+        if (vpsFolder is not null && keepWorld && await HasWorldAsync(vpsFolder, cancellationToken).ConfigureAwait(false))
+        {
+            Directory.CreateDirectory(paths.DeletedServersDir);
+            zip = UniqueZipPath(server.Name);
+            await exporter.ExportAsync(vpsFolder, new WorldExportRequest(null, ExportTarget.Zip, zip, server.Name, null), progress, cancellationToken)
+                .ConfigureAwait(false);
+        }
+
+        if (vpsFolder is not null)
+        {
+            try
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                await vpsFolder.DeleteServerFolderAsync(server.Id, unitName, cancellationToken).ConfigureAwait(false);
+            }
+            catch (Exception) when (zip is not null)
+            {
+                File.Delete(zip);
+                throw;
+            }
+        }
+
+        // The VPS copy is gone, so the server goes from the list even if this is cancelled now, and the zip stays
+        // whatever happens here: it is the only copy of the world left.
+        await DeleteFolderAsync(server, null, progress, CancellationToken.None).ConfigureAwait(false);
+        return zip;
+    }
+
+    private Task DeleteFolderAsync(InstanceMetadata server, string? zip, IProgress<double>? progress, CancellationToken cancellationToken)
+    {
+        var dir = SafeInstanceDir(server.Id);
+
         // Renamed first: a file still in use stops it here, with nothing deleted. After the rename the server has
         // left the list, so a delete that fails half-way can't leave a broken server behind.
         var deleting = Path.Combine(paths.InstancesDir, DeletingPrefix + server.Id);
@@ -55,7 +121,7 @@ public sealed class InstanceDeleter(LauncherPaths paths, InstanceStore store, Wo
 
         DeleteLeftovers();
         progress?.Report(1);
-        return zip;
+        return Task.CompletedTask;
     }
 
     /// <summary>The server's folder, checked to be a plain folder name directly inside the servers folder.</summary>

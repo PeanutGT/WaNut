@@ -36,7 +36,7 @@ public interface IServerFileSystem : IAsyncDisposable
     /// <summary>Packs files and folders into one .tar.gz inside the server folder and returns its normalized relative path.</summary>
     Task<string> CreateArchiveAsync(IEnumerable<string> targetRelativePaths, string outputArchiveRelativePath, CancellationToken cancellationToken = default);
 
-    /// <summary>Moves or renames a file inside the server folder, creating the target's folder. Never replaces a file.</summary>
+    /// <summary>Moves or renames a file or folder inside the server folder, creating the target's folder. Never replaces anything.</summary>
     /// <exception cref="FileNotFoundException"><paramref name="fromRelativePath"/> doesn't exist.</exception>
     /// <exception cref="IOException"><paramref name="toRelativePath"/> already exists.</exception>
     Task MoveAsync(string fromRelativePath, string toRelativePath, CancellationToken cancellationToken = default);

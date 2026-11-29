@@ -247,20 +247,29 @@ public sealed partial class ServerSettingsViewModel : ObservableObject
 
     private bool HasIcon() => CanEditFiles && _server.HasIcon;
 
-    /// <summary>Opens the "Change type or version" window. Only while stopped, since server files are replaced.</summary>
-    [RelayCommand(CanExecute = nameof(CanEditProperties))]
+    /// <summary>
+    /// Opens the "Change type or version" window. Only while stopped, since server files are replaced: here, or
+    /// straight on the VPS while its copy is the newest.
+    /// </summary>
+    [RelayCommand(CanExecute = nameof(CanChangeServer))]
     private void ChangeTypeOrVersion()
     {
         ChangeDoneText = null;
-        if (_dialogs.ShowChangeServer(_server.Metadata, _server.InstanceDir) is { } changed)
+        var onVps = _server.ConfigOnVps;
+        if (_dialogs.ShowChangeServer(_server.Metadata, _server.InstanceDir, onVps ? _server.OpenVpsFilesAsync : null) is { } changed)
         {
+            if (onVps)
+            {
+                _server.OnVpsFileEdited(Core.Settings.GameSettingsStore.PropertiesFileName);
+            }
+
             _server.OnTypeOrVersionChanged(changed);
             ChangeDoneText = string.Format(Text.Get("Change_Done"), _server.TypeAndVersionText);
         }
     }
 
     /// <summary>Opens the "Delete server" window. Only while stopped and while nothing else is working on its files.</summary>
-    [RelayCommand(CanExecute = nameof(CanDelete))]
+    [RelayCommand(CanExecute = nameof(CanDeleteServer))]
     private void DeleteServer()
     {
         if (_dialogs.ShowDeleteServer(_server, out var keptZip))
@@ -274,6 +283,10 @@ public sealed partial class ServerSettingsViewModel : ObservableObject
     }
 
     private bool CanDelete() => _server.CanDelete;
+
+    private bool CanDeleteServer() => _server.CanDeleteServer;
+
+    private bool CanChangeServer() => CanEditProperties || _server.ConfigOnVps;
 
     /// <summary>Opens the "Duplicate server" window. Same rules as deleting: stopped, and nothing else using its files.</summary>
     [RelayCommand(CanExecute = nameof(CanDelete))]

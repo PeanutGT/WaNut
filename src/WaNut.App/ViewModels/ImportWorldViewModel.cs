@@ -119,14 +119,30 @@ public sealed partial class ImportWorldViewModel : ObservableObject
         {
             var metadata = _server.Metadata;
             var request = new WorldImportRequest(Picker.Source!, metadata.Type, metadata.MinecraftVersion, OwnerName.Trim(), BringInventory && CanBringInventory);
-            Result = await _importer.ImportAsync(_server.InstanceDir, request, new Progress<double>(f => ProgressFraction = f), _cancellation.Token);
             var mods = string.Empty;
-            if (Picker.WillInstallMods)
+            if (_server.EditsOnVps)
             {
-                StatusText = Text.Get("World_InstallingMods");
-                ProgressFraction = 0;
-                mods = await WorldMessages.InstallModsAsync(
-                    _mods, _server.InstanceDir, metadata.MinecraftVersion, Picker.Source!, new Progress<double>(f => ProgressFraction = f), _cancellation.Token);
+                // The newest world is on the VPS: the new one is staged here, sent up, and swapped in there.
+                await using var files = await _server.OpenVpsFilesAsync(_cancellation.Token);
+                Result = await _importer.ImportAsync(files, request, new Progress<double>(f => ProgressFraction = f), _cancellation.Token);
+                if (Picker.WillInstallMods)
+                {
+                    StatusText = Text.Get("World_InstallingMods");
+                    ProgressFraction = 0;
+                    mods = await WorldMessages.InstallModsAsync(
+                        _mods, files, metadata.MinecraftVersion, Picker.Source!, new Progress<double>(f => ProgressFraction = f), _cancellation.Token);
+                }
+            }
+            else
+            {
+                Result = await _importer.ImportAsync(_server.InstanceDir, request, new Progress<double>(f => ProgressFraction = f), _cancellation.Token);
+                if (Picker.WillInstallMods)
+                {
+                    StatusText = Text.Get("World_InstallingMods");
+                    ProgressFraction = 0;
+                    mods = await WorldMessages.InstallModsAsync(
+                        _mods, _server.InstanceDir, metadata.MinecraftVersion, Picker.Source!, new Progress<double>(f => ProgressFraction = f), _cancellation.Token);
+                }
             }
 
             Notes = WorldMessages.Join(WorldMessages.ImportNotes(Result), mods);
@@ -143,9 +159,9 @@ public sealed partial class ImportWorldViewModel : ObservableObject
         {
             ErrorText = string.Format(Text.Get("Change_BackupFailed"), Text.Get($"Backups_Problem_{e.Problem}"));
         }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException)
+        catch (Exception e) when (e is InvalidDataException || ServerController.IsVpsProblem(e))
         {
-            ErrorText = string.Format(Text.Get("World_ImportFailed"), e.Message);
+            ErrorText = string.Format(Text.Get("World_ImportFailed"), ServerController.VpsMessage(e));
         }
         finally
         {

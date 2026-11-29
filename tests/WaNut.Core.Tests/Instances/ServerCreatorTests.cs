@@ -6,6 +6,7 @@ using WaNut.Core.Instances;
 using WaNut.Core.Java;
 using WaNut.Core.Properties;
 using WaNut.Core.Settings;
+using WaNut.Core.Storage;
 using WaNut.Core.Tests.TestSupport;
 using WaNut.Core.Versions;
 
@@ -662,6 +663,90 @@ public sealed class ServerCreatorTests : IDisposable
         Assert.False(File.Exists(Path.Combine(dir, "run.bat")));
         Assert.False(File.Exists(Path.Combine(dir, "user_jvm_args.txt")));
         Assert.True(File.Exists(Path.Combine(dir, "mods", "create.jar")));
+    }
+
+    [Fact]
+    public async Task ChangeAsync_InServerFolder_VanillaToPaper_SwapsJarAndBacksUpThere()
+    {
+        var (server, dir) = await CreateWithWorldAsync();
+        await using var files = new LocalFileSystemAdapter(dir);
+
+        var changed = await CreateCreator().ChangeAsync(server, ServerType.Paper, _version, files);
+
+        Assert.Equal(ServerType.Paper, changed.Type);
+        Assert.Equal(PaperJar, await File.ReadAllBytesAsync(Path.Combine(dir, "server.jar")));
+        Assert.Equal("my world", File.ReadAllText(Path.Combine(dir, "world", "level.dat")));
+        Assert.False(Directory.Exists(Path.Combine(dir, "libraries")));
+        Assert.False(Directory.Exists(Path.Combine(dir, "versions")));
+        Assert.Empty(Directory.GetFiles(dir, "*.wanut-new"));
+        var backup = Assert.Single(Directory.GetFiles(Path.Combine(dir, BackupStore.FolderName)));
+        Assert.EndsWith("change.tar.gz", backup, StringComparison.Ordinal);
+        Assert.Equal(ServerType.Paper, _store.LoadAll().Single().Type);
+    }
+
+    [Fact]
+    public async Task ChangeAsync_InServerFolder_ToPaper_MovesNetherAndEnd()
+    {
+        var (server, dir) = await CreateWithWorldAsync();
+        WriteRegion(dir, "world", "DIM-1", "nether");
+        WriteRegion(dir, "world", "DIM1", "end");
+        await using var files = new LocalFileSystemAdapter(dir);
+
+        await CreateCreator().ChangeAsync(server, ServerType.Paper, _version, files);
+
+        Assert.Equal("nether", ReadRegion(dir, "world_nether", "DIM-1"));
+        Assert.Equal("end", ReadRegion(dir, "world_the_end", "DIM1"));
+        Assert.False(Directory.Exists(Path.Combine(dir, "world", "DIM-1")));
+    }
+
+    [Fact]
+    public async Task ChangeAsync_InServerFolder_FabricToForge_MovesModsAsideAndSwapsLibraries()
+    {
+        var (server, dir) = await CreateWithWorldAsync(ServerType.Fabric);
+        File.WriteAllText(Path.Combine(dir, "mods", "sodium.jar"), "fabric mod");
+        await using var files = new LocalFileSystemAdapter(dir);
+
+        var changed = await CreateCreator().ChangeAsync(server, ServerType.Forge, _version, files);
+
+        Assert.Equal(ForgeArgs, changed.ServerJar);
+        Assert.True(File.Exists(Path.Combine(dir, ForgeArgs[1..])));
+        Assert.False(File.Exists(Path.Combine(dir, FabricClient.LauncherFileName)));
+        Assert.False(Directory.Exists(Path.Combine(dir, "libraries", "old")));
+        Assert.True(File.Exists(Path.Combine(dir, "mods-fabric", "sodium.jar")));
+        Assert.Empty(Directory.GetFiles(dir, "*.wanut-new"));
+        Assert.Single(Directory.GetFiles(Path.Combine(dir, BackupStore.FolderName)));
+        Assert.Equal("my world", File.ReadAllText(Path.Combine(dir, "world", "level.dat")));
+    }
+
+    [Fact]
+    public async Task ChangeAsync_InServerFolder_ForgeToVanilla_RemovesForgeFilesKeepsMods()
+    {
+        var (server, dir) = await CreateWithWorldAsync(ServerType.Forge);
+        File.WriteAllText(Path.Combine(dir, "mods", "create.jar"), "forge mod");
+        await using var files = new LocalFileSystemAdapter(dir);
+
+        var changed = await CreateCreator().ChangeAsync(server, ServerType.Vanilla, _version, files);
+
+        Assert.Equal("server.jar", changed.ServerJar);
+        Assert.Equal(Jar, await File.ReadAllBytesAsync(Path.Combine(dir, "server.jar")));
+        Assert.False(Directory.Exists(Path.Combine(dir, "libraries")));
+        Assert.False(File.Exists(Path.Combine(dir, "run.bat")));
+        Assert.False(File.Exists(Path.Combine(dir, "user_jvm_args.txt")));
+        Assert.True(File.Exists(Path.Combine(dir, "mods", "create.jar")));
+    }
+
+    [Fact]
+    public async Task ChangeAsync_InServerFolder_PvpMovesFromPropertiesToGameRule()
+    {
+        var (server, dir) = await CreateWithWorldAsync();
+        var path = Path.Combine(dir, "server.properties");
+        File.WriteAllText(path, File.ReadAllText(path) + "pvp=false\n");
+        await using var files = new LocalFileSystemAdapter(dir);
+
+        var changed = await CreateCreator().ChangeAsync(server, ServerType.Vanilla, _newVersion, files);
+
+        Assert.False(changed.GameRules["pvp"]);
+        Assert.Contains("gamerule pvp false", GameSettingsStore.RuleCommands(changed));
     }
 
     [Theory]

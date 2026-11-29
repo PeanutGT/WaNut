@@ -495,7 +495,7 @@ Start the server anyway, without a fresh backup?</value>
     <value>Backups: {0} · {1} in total</value>
   </data>
   <data name="Backups_OnVps" xml:space="preserve">
-    <value>These backups are kept on the VPS, next to the server's files. Back up and restore work there without bringing the world back; Export copies one to this PC. Replacing, exporting or resetting the world works once the files are back here.</value>
+    <value>These backups are kept on the VPS, next to the server's files. Back up, restore, replace, export and reset the world all work there without bringing the world back; Export on a backup copies it to this PC.</value>
   </data>
   <data name="Backups_SavedFromVps" xml:space="preserve">
     <value>Saved the backup to {0}.</value>
@@ -2990,6 +2990,15 @@ Start with the copy on this PC instead? Anything played on the VPS since the las
   </data>
   <data name="Packs_ListFailed" xml:space="preserve">
     <value>Couldn't read the packs: {0}</value>
+  </data>
+  <data name="Packs_OnVps" xml:space="preserve">
+    <value>The server's files are on the VPS: packs are read from there when this tab opens, and every change goes straight back to the VPS. The world itself stays there.</value>
+  </data>
+  <data name="Packs_VpsReading" xml:space="preserve">
+    <value>Reading the packs from the VPS…</value>
+  </data>
+  <data name="Packs_VpsFailed" xml:space="preserve">
+    <value>Couldn't reach the VPS for the packs: {0}. Open the tab again to retry.</value>
   </data>
   <data name="Packs_StopToChange" xml:space="preserve">
     <value>Stop the server to change packs.</value>

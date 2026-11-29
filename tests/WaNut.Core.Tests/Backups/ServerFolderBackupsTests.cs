@@ -28,6 +28,29 @@ public sealed class ServerFolderBackupsTests : IDisposable
     }
 
     [Fact]
+    public async Task ResetWorldAsync_BacksUpThenDeletesEveryWorldFolder()
+    {
+        await WorldAsync("world", "old");
+        await _files.WriteAllTextAsync("mods/a.jar", "a");
+
+        var safety = await _backups.ResetWorldAsync(_files);
+
+        Assert.Equal(BackupReason.Reset, safety!.Reason);
+        Assert.False(await _files.ExistsAsync("world"));
+        Assert.False(await _files.ExistsAsync("world_nether"));
+        Assert.True(await _files.ExistsAsync("mods/a.jar"));
+        Assert.True(await _files.ExistsAsync(safety.FilePath));
+    }
+
+    [Fact]
+    public async Task ResetWorldAsync_NoWorld_ReturnsNull()
+    {
+        await _files.WriteAllTextAsync("server.properties", "level-name=world\n");
+
+        Assert.Null(await _backups.ResetWorldAsync(_files));
+    }
+
+    [Fact]
     public async Task CreateAsync_PacksWorldAndExtrasAndLists()
     {
         await WorldAsync("world", "one");

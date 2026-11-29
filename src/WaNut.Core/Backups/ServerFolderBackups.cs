@@ -118,6 +118,22 @@ public sealed class ServerFolderBackups(BackupStore names)
         return safety;
     }
 
+    /// <summary>
+    /// "Start a new world" where the folder is: backs the world up (as a "reset" backup), then deletes its folders, so
+    /// the next start generates a new one. Returns that backup, or null when there was no world.
+    /// </summary>
+    public async Task<BackupInfo?> ResetWorldAsync(IServerFileSystem files, CancellationToken cancellationToken = default)
+    {
+        var safety = await CreateAsync(files, BackupReason.Reset, cancellationToken: cancellationToken).ConfigureAwait(false);
+        var folders = await WorldFoldersAsync(files, cancellationToken).ConfigureAwait(false);
+        if (folders.Count > 0)
+        {
+            await files.DeleteBatchAsync(folders, CancellationToken.None).ConfigureAwait(false);
+        }
+
+        return safety;
+    }
+
     /// <summary>Deletes the backups past <paramref name="rules"/> (<see cref="BackupStore.Expired"/>) and returns them.</summary>
     public async Task<IReadOnlyList<BackupInfo>> CleanupAsync(
         IServerFileSystem files, BackupRules rules, DateTimeOffset now, CancellationToken cancellationToken = default)
@@ -133,7 +149,7 @@ public sealed class ServerFolderBackups(BackupStore names)
 
     /// <summary>The world folder name from server.properties ("world" by default), as <see cref="GameSettingsStore.LevelName"/> reads it.</summary>
     /// <exception cref="BackupException">It isn't a plain folder name.</exception>
-    private static async Task<string> LevelNameAsync(IServerFileSystem files, CancellationToken cancellationToken)
+    public static async Task<string> LevelNameAsync(IServerFileSystem files, CancellationToken cancellationToken)
     {
         var properties = await PropertiesFile.LoadAsync(files, GameSettingsStore.PropertiesFileName, cancellationToken).ConfigureAwait(false);
         var level = properties.Get("level-name") is { } name && !string.IsNullOrWhiteSpace(name) ? name : "world";

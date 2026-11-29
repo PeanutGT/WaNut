@@ -125,12 +125,23 @@ public sealed class LocalFileSystemAdapter : IServerFileSystem
     {
         var from = FullPath(FileRelative(fromRelativePath));
         var to = FullPath(FileRelative(toRelativePath));
+        Directory.CreateDirectory(Path.GetDirectoryName(to)!);
+        if (Directory.Exists(from))
+        {
+            if (File.Exists(to) || Directory.Exists(to))
+            {
+                throw new IOException($"'{toRelativePath}' already exists in the server folder.");
+            }
+
+            Directory.Move(from, to);
+            return Task.CompletedTask;
+        }
+
         if (!File.Exists(from))
         {
             throw new FileNotFoundException($"'{fromRelativePath}' doesn't exist in the server folder.", fromRelativePath);
         }
 
-        Directory.CreateDirectory(Path.GetDirectoryName(to)!);
         File.Move(from, to, overwrite: false);
         return Task.CompletedTask;
     }

@@ -174,12 +174,24 @@ public static class GameSettingsStore
     {
         var path = Path.Combine(instanceDir, PropertiesFileName);
         var properties = PropertiesFile.Load(path);
+        ApplyWorldGeneration(properties, world, minecraftVersion);
+        properties.Save(path);
+    }
+
+    /// <summary>The same as <see cref="SetWorldGeneration(string, WorldGeneration, string)"/> for the settings file in <paramref name="files"/>.</summary>
+    public static async Task SetWorldGenerationAsync(Storage.IServerFileSystem files, WorldGeneration world, string minecraftVersion, CancellationToken cancellationToken = default)
+    {
+        var properties = await PropertiesFile.LoadAsync(files, PropertiesFileName, cancellationToken).ConfigureAwait(false);
+        ApplyWorldGeneration(properties, world, minecraftVersion);
+        await properties.SaveAsync(files, PropertiesFileName, cancellationToken).ConfigureAwait(false);
+    }
+
+    private static void ApplyWorldGeneration(PropertiesFile properties, WorldGeneration world, string minecraftVersion)
+    {
         foreach (var (key, value) in world.PropertiesToApply(minecraftVersion))
         {
             properties.Set(key, value);
         }
-
-        properties.Save(path);
     }
 
     private static IEnumerable<(RuleSetting Setting, bool Before, bool After)> RuleValues(GameSettings before, GameSettings after)

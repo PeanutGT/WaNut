@@ -676,6 +676,12 @@ public sealed class ServerController(
 
     /// <summary>Opens the server's folder on its VPS for the Files tab. The connection closes when the returned file system is disposed.</summary>
     /// <exception cref="InvalidOperationException">The VPS is no longer in App settings.</exception>
+    /// <summary>The name <see cref="RunnerScript.UnitName"/> gives the server's service on its VPS, or null.</summary>
+    public string? VpsUnitName(ServerViewModel server) =>
+        app.VpsList.FirstOrDefault(v => v.Id == server.Metadata.VpsId) is { } vps && RunnerScript.IsPlainUserName(vps.User)
+            ? RunnerScript.UnitName(vps.User, SftpSyncTree.ServerRoot(server.Id))
+            : null;
+
     public async Task<IServerFileSystem> OpenVpsFilesAsync(ServerViewModel server, CancellationToken cancellationToken)
     {
         if (app.VpsList.FirstOrDefault(v => v.Id == server.Metadata.VpsId) is not { } vps)
