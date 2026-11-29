@@ -4364,4 +4364,31 @@ WaNut shares it from this PC while the server runs. Windows will ask for adminis
   <data name="Server_PackPluginFailed" xml:space="preserve">
     <value>WaNut could not add its resource pack helper to the plugins folder ({0}). Resource pack changes need a restart during this run.</value>
   </data>
+  <data name="Packs_Unsaved" xml:space="preserve">
+    <value>You changed the resource pack list. Nothing is saved yet: press Save changes when the order is right.</value>
+  </data>
+  <data name="Packs_UnsavedVps" xml:space="preserve">
+    <value>You changed the resource pack list. Nothing has gone to the VPS yet: press Save changes to send it once.</value>
+  </data>
+  <data name="Packs_UnsavedLive" xml:space="preserve">
+    <value>You changed the resource pack list. Players keep the current pack until you press Save changes.</value>
+  </data>
+  <data name="Packs_UnsavedLeaveAsk" xml:space="preserve">
+    <value>The resource pack list has changes that are not saved. Leave and throw them away?</value>
+  </data>
+  <data name="Packs_NewTag" xml:space="preserve">
+    <value>new</value>
+  </data>
+  <data name="Packs_ResourcePacksSaved" xml:space="preserve">
+    <value>Saved the resource pack list.</value>
+  </data>
+  <data name="Packs_SaveChanges" xml:space="preserve">
+    <value>Save changes</value>
+  </data>
+  <data name="Packs_DiscardChanges" xml:space="preserve">
+    <value>Discard changes</value>
+  </data>
+  <data name="Packs_UnsavedQuitAsk" xml:space="preserve">
+    <value>The resource pack list of {0} has changes that are not saved. Close WaNut and throw them away?</value>
+  </data>
 </root>

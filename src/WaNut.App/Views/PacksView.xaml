@@ -245,6 +245,16 @@
       <TextBlock Text="{res:Text Packs_ResourcePackHint}" Style="{StaticResource Hint}" Margin="0,0,0,6" />
       <Button Content="{res:Text Packs_AddLocal}" Command="{Binding AddLocalResourcePacksCommand}" Padding="12,3" HorizontalAlignment="Left" Margin="0,0,0,6" />
       <TextBlock Text="{res:Text Packs_AddLocalHint}" Style="{StaticResource Hint}" Margin="0,0,0,6" />
+      <!-- The list is a draft until Save: nothing reaches the server, the VPS or players before that. -->
+      <Border Style="{StaticResource NoticeBanner}" Margin="0,0,0,6" Visibility="{Binding HasUnsavedResourcePacks, Converter={StaticResource Visible}}">
+        <StackPanel>
+          <TextBlock Text="{Binding UnsavedResourcePacksText}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+          <StackPanel Orientation="Horizontal" Margin="0,6,0,0">
+            <Button Content="{res:Text Packs_SaveChanges}" Command="{Binding SaveResourcePacksCommand}" Style="{StaticResource PrimaryButton}" Padding="12,3" />
+            <Button Content="{res:Text Packs_DiscardChanges}" Command="{Binding DiscardResourcePacksCommand}" Padding="12,3" Margin="6,0,0,0" />
+          </StackPanel>
+        </StackPanel>
+      </Border>
       <TextBlock Text="{res:Text Packs_NoResourcePack}" FontWeight="SemiBold">
         <TextBlock.Style>
           <Style TargetType="TextBlock">

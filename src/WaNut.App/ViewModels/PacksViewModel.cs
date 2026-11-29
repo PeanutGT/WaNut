@@ -25,6 +25,7 @@ public sealed partial class PacksViewModel : ObservableObject
     private readonly PackLibrary _library;
     private readonly IDialogService _dialogs;
     private readonly IClipboardService _clipboard;
+    private readonly ResourcePackDraft _draft = new();
     private CancellationTokenSource? _search;
     private bool _searched;
     private bool _loading;
@@ -55,12 +56,21 @@ public sealed partial class PacksViewModel : ObservableObject
     /// <summary>The resource packs WaNut manages, highest priority first. Two or more are merged into one zip.</summary>
     public ObservableCollection<ResourcePackItemViewModel> ResourcePacks { get; } = [];
 
-    public bool HasResourcePack => ResourcePack is not null || ResourcePacks.Count > 0;
+    // A pack set by hand or by an older WaNut sits outside the list; once the saved list has packs, server.properties
+    // only mirrors it, so an edit that empties the list must not show that pack again.
+    private bool OnlyOutsideList => _draft.Baseline.Count == 0;
+
+    public bool HasResourcePack => ResourcePacks.Count > 0 || (ResourcePack is not null && OnlyOutsideList);
 
     public bool ShowResourcePackList => ResourcePacks.Count > 0;
 
     /// <summary>A pack set by hand or by an older WaNut, outside the list.</summary>
-    public bool ShowSingleResourcePack => ResourcePack is not null && ResourcePacks.Count == 0;
+    public bool ShowSingleResourcePack => ResourcePack is not null && ResourcePacks.Count == 0 && OnlyOutsideList;
+
+    /// <summary>The list was edited and not saved: nothing has reached the server or the VPS yet.</summary>
+    public bool HasUnsavedResourcePacks => _draft.IsDirty;
+
+    public string UnsavedResourcePacksText => Text.Get(LiveResourcePacks ? "Packs_UnsavedLive" : OnTheVps ? "Packs_UnsavedVps" : "Packs_Unsaved");
 
     /// <summary>The pack players get is WaNut's merged zip: two or more packs, or a pack from this PC.</summary>
     /// <summary>Says which listed resource packs have lost their zip, or null when none has.</summary>
@@ -70,7 +80,7 @@ public sealed partial class PacksViewModel : ObservableObject
 
     public bool ShowMissingResourcePacks => MissingResourcePacksText is not null;
 
-    public bool ShowMergeHint => ResourcePacks.Count > 1 || ResourcePacks.Any(p => PackLibrary.IsLocalPack(p.Entry));
+    public bool ShowMergeHint => ResourcePacks.Count > 1 || ResourcePacks.Any(p => p.Item.IsLocal);
 
     public string ResourcePackName => ResourcePack?.Title ?? ResourcePack?.Url ?? string.Empty;
 
@@ -155,7 +165,8 @@ public sealed partial class PacksViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(IsWorking), nameof(CanChange), nameof(CanChangeResourcePacks))]
     [NotifyCanExecuteChangedFor(nameof(UseCommand), nameof(RemoveCommand), nameof(ClearResourcePackCommand),
         nameof(MoveResourcePackUpCommand), nameof(MoveResourcePackDownCommand), nameof(RemoveResourcePackCommand),
-        nameof(RemoveMissingResourcePacksCommand), nameof(AddLocalResourcePacksCommand), nameof(SendLiveNowCommand))]
+        nameof(RemoveMissingResourcePacksCommand), nameof(AddLocalResourcePacksCommand), nameof(SendLiveNowCommand),
+        nameof(SaveResourcePacksCommand), nameof(DiscardResourcePacksCommand))]
     private string? _workText;
 
     [ObservableProperty]
@@ -227,15 +238,14 @@ public sealed partial class PacksViewModel : ObservableObject
             packs.AddRange(_library.ListDatapacks(_server.InstanceDir).Select(p => new InstalledPackViewModel(p)));
             _loading = true;
             ResourcePack = _library.GetResourcePack(_server.InstanceDir);
-            var listed = _library.ListResourcePacks(_server.InstanceDir);
-            ResourcePacks.Clear();
-            for (var i = 0; i < listed.Count; i++)
-            {
-                ResourcePacks.Add(new ResourcePackItemViewModel(listed[i], i, listed.Count));
-            }
+            _draft.Load(_library.ListResourcePacks(_server.InstanceDir));
+            ShowDraft();
 
-            // Before the VPS's copy has come down, the files here may be old, so only a ready copy is checked.
-            var missing = OnTheVps && !_vpsCopyReady ? [] : _library.MissingResourcePacks(_server.InstanceDir);
+            // Before the VPS's copy has come down, the files here may be old, so only a ready copy is checked. A pack
+            // taken out in the draft is no longer worth a warning.
+            var missing = OnTheVps && !_vpsCopyReady
+                ? []
+                : _library.MissingResourcePacks(_server.InstanceDir).Where(m => _draft.Items.Any(i => i.Key == m.FileName)).ToList();
             MissingResourcePacksText = missing.Count == 0
                 ? null
                 : string.Format(Text.Get("Packs_ResourcePacksMissing"), missing.Count, string.Join(", ", missing.Select(p => p.Title)));
@@ -261,8 +271,55 @@ public sealed partial class PacksViewModel : ObservableObject
         OnPropertyChanged(nameof(DatapacksHeader));
     }
 
+    /// <summary>Puts the draft's packs in the list on screen, each knowing its place.</summary>
+    private void ShowDraft()
+    {
+        var items = _draft.Items;
+        ResourcePacks.Clear();
+        for (var i = 0; i < items.Count; i++)
+        {
+            ResourcePacks.Add(new ResourcePackItemViewModel(items[i], i, items.Count));
+        }
+    }
+
+    /// <summary>After an edit of the draft: the list, the buttons and the "In use" marks follow it.</summary>
+    private void OnDraftChanged()
+    {
+        ShowDraft();
+        var missing = _library.MissingResourcePacks(_server.InstanceDir).Where(m => _draft.Items.Any(i => i.Key == m.FileName)).ToList();
+        MissingResourcePacksText = missing.Count == 0 || (OnTheVps && !_vpsCopyReady)
+            ? null
+            : string.Format(Text.Get("Packs_ResourcePacksMissing"), missing.Count, string.Join(", ", missing.Select(p => p.Title)));
+        OnPropertyChanged(string.Empty);
+        SaveResourcePacksCommand.NotifyCanExecuteChanged();
+        DiscardResourcePacksCommand.NotifyCanExecuteChanged();
+        MarkInstalled();
+    }
+
+    /// <summary>
+    /// Asks before leaving with an unsaved list. True when there is nothing to lose or the user chose to drop the edit.
+    /// </summary>
+    public bool ConfirmLeave()
+    {
+        if (!HasUnsavedResourcePacks)
+        {
+            return true;
+        }
+
+        if (!_dialogs.Confirm(Text.Get("Packs_UnsavedLeaveAsk")))
+        {
+            return false;
+        }
+
+        _draft.Discard();
+        OnDraftChanged();
+        return true;
+    }
+
     internal void OnTypeOrVersionChanged()
     {
+        // The packs on disk are about to change under the draft, so it cannot be saved against them.
+        _draft.Clear();
         _search?.Cancel();
         Results.Clear();
         TotalHits = 0;
@@ -326,6 +383,9 @@ public sealed partial class PacksViewModel : ObservableObject
         OnPropertyChanged(nameof(StopToChangeText));
         UseCommand.NotifyCanExecuteChanged();
         RemoveCommand.NotifyCanExecuteChanged();
+        SaveResourcePacksCommand.NotifyCanExecuteChanged();
+        DiscardResourcePacksCommand.NotifyCanExecuteChanged();
+        OnPropertyChanged(nameof(UnsavedResourcePacksText));
         ClearResourcePackCommand.NotifyCanExecuteChanged();
         MoveResourcePackUpCommand.NotifyCanExecuteChanged();
         MoveResourcePackDownCommand.NotifyCanExecuteChanged();
@@ -398,7 +458,7 @@ public sealed partial class PacksViewModel : ObservableObject
         foreach (var result in Results)
         {
             result.IsInstalled = IsResourcePacks
-                ? ResourcePack?.Title == result.Title || ResourcePacks.Any(p => p.Entry.ProjectId == result.Hit.ProjectId)
+                ? (OnlyOutsideList && ResourcePack?.Title == result.Title) || ResourcePacks.Any(p => p.Item.ProjectId == result.Hit.ProjectId)
                 : installed.Contains(result.Hit.ProjectId);
         }
 
@@ -426,17 +486,23 @@ public sealed partial class PacksViewModel : ObservableObject
             return;
         }
 
-        var resource = IsResourcePacks;
-        await RunAsync(string.Format(Text.Get(resource ? "Packs_Setting" : "Mods_Installing"), item.Title), async progress =>
+        if (IsResourcePacks)
+        {
+            // Only the draft changes; nothing is downloaded or sent until Save.
+            ErrorText = null;
+            DoneText = null;
+            if (_draft.Add(ResourcePackDraftItem.FromModrinth(item.Hit.ProjectId, item.Title)))
+            {
+                OnDraftChanged();
+            }
+
+            return;
+        }
+
+        await RunAsync(string.Format(Text.Get("Mods_Installing"), item.Title), async progress =>
         {
             try
             {
-                if (resource)
-                {
-                    var change = await _library.AddResourcePackAsync(_server.InstanceDir, _server.Metadata.MinecraftVersion, item.Hit.ProjectId, item.Title, progress);
-                    return DescribeChange(string.Format(Text.Get("Packs_ResourcePackSet"), item.Title), change);
-                }
-
                 return await _library.InstallDatapackAsync(_server.InstanceDir, _server.Metadata.MinecraftVersion, item.Hit.ProjectId, item.Title, progress)
                     ? string.Format(Text.Get("Packs_DataPackInstalled"), item.Title)
                     : string.Format(Text.Get("Mods_AlreadyInstalled"), item.Title);
@@ -453,7 +519,7 @@ public sealed partial class PacksViewModel : ObservableObject
             {
                 throw new PacksProblem(string.Format(Text.Get("Mods_InstallFailed"), item.Title, e.Message));
             }
-        }, live: resource);
+        });
     }
 
     /// <summary>Resource pack zips from this PC: picked in a dialog (no paths) or dropped on the tab.</summary>
@@ -462,43 +528,40 @@ public sealed partial class PacksViewModel : ObservableObject
 
     public bool CanDrop => CanChangeResourcePacks;
 
-    public async Task AddLocalResourcePacksAsync(IReadOnlyList<string> paths)
+    public Task AddLocalResourcePacksAsync(IReadOnlyList<string> paths)
     {
         var zips = paths.Where(p => p.EndsWith(".zip", StringComparison.OrdinalIgnoreCase)).ToList();
         if (zips.Count == 0 || !CanChangeResourcePacks)
         {
-            return;
+            return Task.CompletedTask;
         }
 
-        await RunAsync(Text.Get("Packs_Setting"), async _ =>
+        // Only the draft changes: each zip is checked now, copied into the server at Save.
+        ErrorText = null;
+        DoneText = null;
+        var changed = false;
+        foreach (var zip in zips)
         {
-            var done = new List<string>();
-            ResourcePackChange? last = null;
             try
             {
-                foreach (var zip in zips)
-                {
-                    var change = await _library.AddLocalResourcePackAsync(_server.InstanceDir, _server.Metadata.MinecraftVersion, zip);
-                    if (change.Changed)
-                    {
-                        last = change;
-                        done.Add(Path.GetFileNameWithoutExtension(zip));
-                    }
-                }
-            }
-            catch (NoCompatibleVersionException e)
-            {
-                throw new PacksProblem(string.Format(Text.Get("Packs_NoVersion"), e.Message, _server.Metadata.MinecraftVersion));
+                changed |= _draft.Add(PackLibrary.PrepareLocalResourcePack(zip));
             }
             catch (Exception e) when (e is InvalidDataException or IOException or UnauthorizedAccessException)
             {
-                throw new PacksProblem(string.Format(Text.Get("Packs_LocalAddFailed"), e.Message));
+                ErrorText = string.Format(Text.Get("Packs_LocalAddFailed"), e.Message);
             }
+        }
 
-            return last is null
-                ? Text.Get("Packs_LocalAlreadyAdded")
-                : DescribeChange(string.Format(Text.Get("Packs_ResourcePackSet"), string.Join(", ", done)), last);
-        }, live: true);
+        if (changed)
+        {
+            OnDraftChanged();
+        }
+        else if (ErrorText is null)
+        {
+            DoneText = Text.Get("Packs_LocalAlreadyAdded");
+        }
+
+        return Task.CompletedTask;
     }
 
     private bool CanUse(ModResultViewModel? item) => item is { IsInstalled: false } && (IsResourcePacks ? CanChangeResourcePacks : CanChange);
@@ -542,74 +605,60 @@ public sealed partial class PacksViewModel : ObservableObject
     }
 
     [RelayCommand(CanExecute = nameof(CanChangeResourcePacks))]
-    private Task MoveResourcePackUpAsync(ResourcePackItemViewModel? item) => MoveResourcePackAsync(item, -1);
+    private void MoveResourcePackUp(ResourcePackItemViewModel? item) => MoveResourcePack(item, -1);
 
     [RelayCommand(CanExecute = nameof(CanChangeResourcePacks))]
-    private Task MoveResourcePackDownAsync(ResourcePackItemViewModel? item) => MoveResourcePackAsync(item, 1);
+    private void MoveResourcePackDown(ResourcePackItemViewModel? item) => MoveResourcePack(item, 1);
 
-    private async Task MoveResourcePackAsync(ResourcePackItemViewModel? item, int step)
+    private void MoveResourcePack(ResourcePackItemViewModel? item, int step)
     {
-        if (item is null)
+        if (item is not null && _draft.Move(item.Item.Key, step))
         {
-            return;
+            ErrorText = null;
+            DoneText = null;
+            OnDraftChanged();
         }
-
-        await RunAsync(Text.Get("Packs_Setting"), _ =>
-        {
-            try
-            {
-                var change = _library.MoveResourcePack(_server.InstanceDir, item.Entry.FileName, item.Index + step);
-                return Task.FromResult<string?>(DescribeChange(string.Format(Text.Get("Packs_ResourcePackMoved"), item.Name), change));
-            }
-            catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException)
-            {
-                throw new PacksProblem(string.Format(Text.Get("Packs_SaveFailed"), e.Message));
-            }
-        }, live: true);
     }
 
     [RelayCommand(CanExecute = nameof(CanChangeResourcePacks))]
-    private async Task RemoveResourcePackAsync(ResourcePackItemViewModel? item)
+    private void RemoveResourcePack(ResourcePackItemViewModel? item)
     {
-        if (item is null)
+        if (item is not null && _draft.Remove(item.Item.Key))
         {
-            return;
+            ErrorText = null;
+            DoneText = null;
+            OnDraftChanged();
         }
-
-        await RunAsync(Text.Get("Packs_Setting"), _ =>
-        {
-            try
-            {
-                var change = _library.RemoveResourcePack(_server.InstanceDir, item.Entry.FileName);
-                return Task.FromResult<string?>(DescribeChange(string.Format(Text.Get("Packs_ResourcePackCleared"), item.Name), change));
-            }
-            catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException)
-            {
-                throw new PacksProblem(string.Format(Text.Get("Packs_SaveFailed"), e.Message));
-            }
-        }, live: true);
     }
 
     [RelayCommand(CanExecute = nameof(CanChangeResourcePacks))]
-    private async Task RemoveMissingResourcePacksAsync()
+    private void RemoveMissingResourcePacks()
     {
-        await RunAsync(Text.Get("Packs_Setting"), _ =>
+        var missing = _library.MissingResourcePacks(_server.InstanceDir).Select(m => m.FileName).ToList();
+        if (_draft.RemoveMissing(missing) > 0)
         {
-            try
-            {
-                var change = _library.RemoveMissingResourcePacks(_server.InstanceDir);
-                return Task.FromResult<string?>(DescribeChange(Text.Get("Packs_ResourcePacksMissingRemoved"), change));
-            }
-            catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException)
-            {
-                throw new PacksProblem(string.Format(Text.Get("Packs_SaveFailed"), e.Message));
-            }
-        }, live: true);
+            ErrorText = null;
+            DoneText = null;
+            OnDraftChanged();
+        }
     }
 
+    /// <summary>With a list: takes every pack out of the draft. A single pack set outside the list is cleared at once.</summary>
     [RelayCommand(CanExecute = nameof(CanChangeResourcePacks))]
     private async Task ClearResourcePackAsync()
     {
+        if (ResourcePacks.Count > 0)
+        {
+            ErrorText = null;
+            DoneText = null;
+            if (_draft.RemoveAll())
+            {
+                OnDraftChanged();
+            }
+
+            return;
+        }
+
         var name = ResourcePackName;
         await RunAsync(Text.Get("Packs_Setting"), _ =>
         {
@@ -624,6 +673,51 @@ public sealed partial class PacksViewModel : ObservableObject
             }
         }, live: true);
     }
+
+    /// <summary>
+    /// Writes the edited list once: downloads and copies the added packs, merges, then sends the result to the VPS once
+    /// and to players once.
+    /// </summary>
+    [RelayCommand(CanExecute = nameof(CanSaveResourcePacks))]
+    private async Task SaveResourcePacksAsync()
+    {
+        var items = _draft.Items.ToList();
+        await RunAsync(Text.Get("Packs_Setting"), async progress =>
+        {
+            try
+            {
+                var change = await _library.ApplyResourcePackDraftAsync(_server.InstanceDir, _server.Metadata.MinecraftVersion, items, progress);
+                // Saved: the draft starts again from what is on the server (Reload).
+                _draft.Clear();
+                return DescribeChange(Text.Get("Packs_ResourcePacksSaved"), change);
+            }
+            catch (NoCompatibleVersionException e)
+            {
+                throw new PacksProblem(string.Format(Text.Get("Packs_NoVersion"), e.Message, _server.Metadata.MinecraftVersion));
+            }
+            catch (DownloadVerificationException e)
+            {
+                throw new PacksProblem(string.Format(Text.Get("Packs_SaveFailed"), e.Message));
+            }
+            catch (Exception e) when (e is HttpRequestException or TaskCanceledException or JsonException or InvalidDataException or IOException or UnauthorizedAccessException)
+            {
+                throw new PacksProblem(string.Format(Text.Get("Packs_SaveFailed"), e.Message));
+            }
+        }, live: true);
+    }
+
+    private bool CanSaveResourcePacks() => HasUnsavedResourcePacks && CanChangeResourcePacks;
+
+    [RelayCommand(CanExecute = nameof(CanDiscardResourcePacks))]
+    private void DiscardResourcePacks()
+    {
+        _draft.Discard();
+        ErrorText = null;
+        DoneText = null;
+        OnDraftChanged();
+    }
+
+    private bool CanDiscardResourcePacks() => HasUnsavedResourcePacks && !IsWorking;
 
     /// <summary>The merged pack can be hosted at the user's own public link instead of being shared from this PC or the VPS.</summary>
     [ObservableProperty]
@@ -906,13 +1000,14 @@ public sealed partial class PacksViewModel : ObservableObject
 }
 
 /// <summary>One resource pack in the priority list; <paramref name="index"/> 0 is the top.</summary>
-public sealed class ResourcePackItemViewModel(ResourcePackEntry entry, int index, int count)
+public sealed class ResourcePackItemViewModel(ResourcePackDraftItem item, int index, int count)
 {
-    public ResourcePackEntry Entry { get; } = entry;
+    public ResourcePackDraftItem Item { get; } = item;
 
     public int Index { get; } = index;
 
-    public string Name => PackLibrary.IsLocalPack(Entry) ? $"{Entry.Title} ({Text.Get("Packs_LocalTag")})" : Entry.Title;
+    public string Name => (Item.IsLocal ? $"{Item.Title} ({Text.Get("Packs_LocalTag")})" : Item.Title)
+        + (Item.Existing is null ? $" ({Text.Get("Packs_NewTag")})" : string.Empty);
 
     public string PositionText => (Index + 1).ToString(System.Globalization.CultureInfo.CurrentCulture);
 

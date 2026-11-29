@@ -15,6 +15,8 @@ public partial class MainWindow : Window
     private readonly TrayIcon _tray;
     private readonly CrashGuard _crashGuard;
     private bool _readyToClose;
+    private bool _revertingTab;
+    private bool _sessionEnding;
 
     // Set by "Exit WaNut" in the tray menu: stop the server and close, without asking about the tray again.
     private bool _exitRequested;
@@ -33,7 +35,11 @@ public partial class MainWindow : Window
             viewModel.ReconnectVpsServers();
         };
         // Signing out or shutting down must not wait for an answer to "keep running?".
-        Application.Current.SessionEnding += (_, _) => _exitRequested = true;
+        Application.Current.SessionEnding += (_, _) =>
+        {
+            _exitRequested = true;
+            _sessionEnding = true;
+        };
         tray.OpenRequested += (_, _) => ShowFromTray();
         tray.ExitRequested += (_, _) =>
         {
@@ -41,6 +47,24 @@ public partial class MainWindow : Window
             ShowFromTray();
             Close();
         };
+    }
+
+    /// <summary>Leaving the Packs tab with an unsaved resource pack list asks first; "no" keeps the tab.</summary>
+    private void OnServerTabChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (!ReferenceEquals(e.OriginalSource, ServerTabs) || _revertingTab)
+        {
+            return;
+        }
+
+        e.Handled = true;
+        if (e.RemovedItems.Count == 1 && ReferenceEquals(e.RemovedItems[0], PacksTab)
+            && _viewModel.SelectedServer?.Packs is { HasUnsavedResourcePacks: true } packs && !packs.ConfirmLeave())
+        {
+            _revertingTab = true;
+            ServerTabs.SelectedItem = PacksTab;
+            _revertingTab = false;
+        }
     }
 
     protected override async void OnClosing(CancelEventArgs e)
@@ -73,6 +97,14 @@ public partial class MainWindow : Window
             {
                 return;
             }
+        }
+
+        // An unsaved resource pack list is lost on exit, so ask first (signing out or shutting down cannot wait for it).
+        if (!_sessionEnding && !_viewModel.ConfirmDiscardUnsavedPacks())
+        {
+            e.Cancel = true;
+            _exitRequested = false;
+            return;
         }
 
         // Nothing runs here and nothing is syncing back: close right away.

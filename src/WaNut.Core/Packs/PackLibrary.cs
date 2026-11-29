@@ -386,6 +386,108 @@ public sealed class PackLibrary(ModrinthClient modrinth, FileDownloader download
         return ApplyResourcePacks(instanceDir, records);
     }
 
+    /// <summary>
+    /// Checks a zip from this PC is a resource pack and makes the draft line for it; nothing is copied until the draft
+    /// is saved. The same file always gets the same <see cref="ResourcePackDraftItem.ProjectId"/>.
+    /// </summary>
+    /// <exception cref="InvalidDataException">The file is not a zip, or has no pack.mcmeta at its top.</exception>
+    public static ResourcePackDraftItem PrepareLocalResourcePack(string zipPath)
+    {
+        var name = Path.GetFileName(zipPath);
+        CheckIsResourcePack(zipPath, name);
+        var projectId = LocalProjectPrefix + ResourcePackLink.Sha1Of(zipPath)[..12];
+        return new ResourcePackDraftItem("local:" + projectId, projectId, Path.GetFileNameWithoutExtension(name), true, null, zipPath);
+    }
+
+    /// <summary>
+    /// Makes the server's resource pack list match <paramref name="draft"/> in one go: downloads and copies the added
+    /// packs, deletes the removed ones' zips, then writes server.properties, the merged zip and the records once. When
+    /// anything fails nothing is changed. Only call while the server is stopped (or live on Paper).
+    /// </summary>
+    /// <exception cref="NoCompatibleVersionException">A pack has no version for this Minecraft version.</exception>
+    /// <exception cref="InvalidDataException">A pack zip cannot be merged (see <see cref="ResourcePackMerger"/>).</exception>
+    public async Task<ResourcePackChange> ApplyResourcePackDraftAsync(
+        string instanceDir, string gameVersion, IReadOnlyList<ResourcePackDraftItem> draft, IProgress<double>? progress = null, CancellationToken cancellationToken = default)
+    {
+        var records = ReadRecords(instanceDir);
+        var before = records.ResourcePacks.ToList();
+        if (draft.All(d => d.Existing is not null) && draft.Select(d => d.Existing!.FileName).SequenceEqual(before.Select(p => p.FileName)))
+        {
+            return new ResourcePackChange(false, []);
+        }
+
+        var added = draft.Where(d => d.Existing is null).ToList();
+        var wanted = new List<ResourcePackEntry>();
+        var created = new List<string>();
+        var step = 0;
+        var steps = added.Count + 1;
+        IProgress<double>? Part() => progress is null ? null : new Progress<double>(f => progress.Report((step + f) / steps));
+        try
+        {
+            // A pack set by the older single-pack feature joins the list first, as when adding one at a time.
+            if (before.Count == 0 && records.ResourcePack is { } old && added.Count > 0 && added.All(a => a.ProjectId != old.ProjectId))
+            {
+                var entry = await DownloadResourcePackAsync(instanceDir, gameVersion, old.ProjectId, old.Title, null, cancellationToken).ConfigureAwait(false);
+                created.Add(entry.FileName);
+                wanted.Add(entry);
+            }
+
+            foreach (var item in draft)
+            {
+                if (item.Existing is { } existing)
+                {
+                    wanted.Add(before.Find(p => p.FileName == existing.FileName) ?? existing);
+                    continue;
+                }
+
+                ResourcePackEntry entry;
+                if (item.LocalZipPath is { } zip)
+                {
+                    var sha1 = ResourcePackLink.Sha1Of(zip);
+                    var fileName = LocalFileName(item.ProjectId, Path.GetFileName(zip));
+                    Directory.CreateDirectory(ResourcePacksDir(instanceDir));
+                    File.Copy(zip, Path.Combine(ResourcePacksDir(instanceDir), fileName), overwrite: true);
+                    entry = new ResourcePackEntry(fileName, item.ProjectId, item.Title, string.Empty, sha1);
+                }
+                else
+                {
+                    entry = await DownloadResourcePackAsync(instanceDir, gameVersion, item.ProjectId, item.Title, Part(), cancellationToken).ConfigureAwait(false);
+                }
+
+                created.Add(entry.FileName);
+                wanted.Add(entry);
+                step++;
+            }
+
+            records.ResourcePacks.Clear();
+            records.ResourcePacks.AddRange(wanted);
+            var change = ApplyResourcePacks(instanceDir, records);
+            foreach (var gone in before.Where(b => wanted.TrueForAll(w => w.FileName != b.FileName) && IsSafeZipName(b.FileName)))
+            {
+                File.Delete(Path.Combine(ResourcePacksDir(instanceDir), gone.FileName));
+            }
+
+            progress?.Report(1);
+            return change;
+        }
+        catch
+        {
+            foreach (var file in created.Where(c => IsSafeZipName(c) && before.TrueForAll(b => b.FileName != c)))
+            {
+                try
+                {
+                    File.Delete(Path.Combine(ResourcePacksDir(instanceDir), file));
+                }
+                catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+                {
+                    // The leftover zip is harmless: it is not in the list.
+                }
+            }
+
+            throw;
+        }
+    }
+
     private static bool NeedsMergedZip(List<ResourcePackEntry> packs) => packs.Count >= 2 || packs.Exists(IsLocalPack);
 
     /// <summary>The merged zip when two or more packs are merged or the only pack is one from this PC, else null.</summary>

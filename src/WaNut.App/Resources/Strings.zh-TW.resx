@@ -4344,4 +4344,31 @@ WaNut 仍然開著，你的伺服器也繼續執行。如果畫面看起來不�
   <data name="Server_PackPluginFailed" xml:space="preserve">
     <value>WaNut 沒辦法把資源包小幫手放進 plugins 資料夾（{0}）。這次執行中換資源包要重開伺服器。</value>
   </data>
+  <data name="Packs_Unsaved" xml:space="preserve">
+    <value>資源包清單已改但還沒儲存。順序排好後，按「儲存變更」。</value>
+  </data>
+  <data name="Packs_UnsavedVps" xml:space="preserve">
+    <value>資源包清單已改，還沒傳到 VPS。按「儲存變更」才會一次送上去。</value>
+  </data>
+  <data name="Packs_UnsavedLive" xml:space="preserve">
+    <value>資源包清單已改。按「儲存變更」之前，玩家拿到的還是目前的資源包。</value>
+  </data>
+  <data name="Packs_UnsavedLeaveAsk" xml:space="preserve">
+    <value>資源包清單有還沒儲存的變更。要離開並捨棄它們嗎？</value>
+  </data>
+  <data name="Packs_NewTag" xml:space="preserve">
+    <value>新增</value>
+  </data>
+  <data name="Packs_ResourcePacksSaved" xml:space="preserve">
+    <value>已儲存資源包清單。</value>
+  </data>
+  <data name="Packs_SaveChanges" xml:space="preserve">
+    <value>儲存變更</value>
+  </data>
+  <data name="Packs_DiscardChanges" xml:space="preserve">
+    <value>捨棄變更</value>
+  </data>
+  <data name="Packs_UnsavedQuitAsk" xml:space="preserve">
+    <value>{0} 的資源包清單有還沒儲存的變更。要關閉 WaNut 並捨棄它們嗎？</value>
+  </data>
 </root>
