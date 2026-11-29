@@ -16,7 +16,8 @@ namespace WaNut.App.ViewModels;
 
 /// <summary>
 /// The Packs tab, for every server type: data packs in the world's datapacks folder, and the resource pack
-/// server.properties offers players on join, both found on Modrinth. Changes wait until the server is stopped.
+/// server.properties offers players on join, both found on Modrinth. Changes wait until the server is stopped, except
+/// resource pack changes on a Paper server running here, which WaNut's pack plugin sends to players at once.
 /// </summary>
 public sealed partial class PacksViewModel : ObservableObject
 {
@@ -86,6 +87,7 @@ public sealed partial class PacksViewModel : ObservableObject
             }
 
             _ = PushToVpsAsync();
+            _ = SendLiveAsync();
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
@@ -143,9 +145,10 @@ public sealed partial class PacksViewModel : ObservableObject
     private int _totalHits;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsWorking), nameof(CanChange))]
+    [NotifyPropertyChangedFor(nameof(IsWorking), nameof(CanChange), nameof(CanChangeResourcePacks))]
     [NotifyCanExecuteChangedFor(nameof(UseCommand), nameof(RemoveCommand), nameof(ClearResourcePackCommand),
-        nameof(MoveResourcePackUpCommand), nameof(MoveResourcePackDownCommand), nameof(RemoveResourcePackCommand))]
+        nameof(MoveResourcePackUpCommand), nameof(MoveResourcePackDownCommand), nameof(RemoveResourcePackCommand),
+        nameof(AddLocalResourcePacksCommand), nameof(SendLiveNowCommand))]
     private string? _workText;
 
     [ObservableProperty]
@@ -186,8 +189,22 @@ public sealed partial class PacksViewModel : ObservableObject
 
     public bool ShowStopToChange => _server.IsRunning;
 
+    /// <summary>
+    /// A Paper server running here with WaNut's pack plugin: resource pack changes are sent to players at once
+    /// (<see cref="ServerViewModel.SendResourcePackLiveAsync"/>). Data packs still wait for a stop.
+    /// </summary>
+    public bool LiveResourcePacks => _server.LivePacks && _server.Status == ServerStatus.Online && !_server.FilesOnVps;
+
+    public bool CanChangeResourcePacks => CanChange || (LiveResourcePacks && !IsWorking && CanEditFiles);
+
+    public bool ShowSendLive => LiveResourcePacks && HasResourcePack;
+
     /// <summary>On a running VPS server the live panel below changes packs without a stop, so the banner says what still needs one.</summary>
-    public string StopToChangeText => Text.Get(Hotplug.IsAvailable ? "Packs_StopToChangeVps" : "Packs_StopToChange");
+    public string StopToChangeText => Text.Get(
+        LiveResourcePacks ? "Packs_StopToChangeLive"
+        : Hotplug.IsAvailable ? "Packs_StopToChangeVps"
+        : Core.Packs.Live.PackPlugin.Supports(_server.Metadata.Type) && !_server.FilesOnVps ? "Packs_StopToChangeNextStart"
+        : "Packs_StopToChangeRestart");
 
     public bool CanLoadMore => Results.Count < TotalHits;
 
@@ -215,6 +232,7 @@ public sealed partial class PacksViewModel : ObservableObject
             UseOwnUrl = custom is not null || (UseOwnUrl && ShowMergeHint);
             OwnUrlText = custom?.AbsoluteUri ?? string.Empty;
             OnPropertyChanged(string.Empty);
+            SendLiveNowCommand.NotifyCanExecuteChanged();
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException)
         {
@@ -299,6 +317,10 @@ public sealed partial class PacksViewModel : ObservableObject
         MoveResourcePackUpCommand.NotifyCanExecuteChanged();
         MoveResourcePackDownCommand.NotifyCanExecuteChanged();
         RemoveResourcePackCommand.NotifyCanExecuteChanged();
+        OnPropertyChanged(nameof(LiveResourcePacks));
+        OnPropertyChanged(nameof(CanChangeResourcePacks));
+        OnPropertyChanged(nameof(ShowSendLive));
+        SendLiveNowCommand.NotifyCanExecuteChanged();
     }
 
     [RelayCommand]
@@ -379,6 +401,8 @@ public sealed partial class PacksViewModel : ObservableObject
         TotalHits = 0;
     }
 
+    partial void OnIsResourcePacksChanged(bool oldValue, bool newValue) => UseCommand.NotifyCanExecuteChanged();
+
     /// <summary>Installs a data pack, or makes a resource pack the one players get.</summary>
     [RelayCommand(CanExecute = nameof(CanUse))]
     private async Task UseAsync(ModResultViewModel? item)
@@ -415,19 +439,19 @@ public sealed partial class PacksViewModel : ObservableObject
             {
                 throw new PacksProblem(string.Format(Text.Get("Mods_InstallFailed"), item.Title, e.Message));
             }
-        });
+        }, live: resource);
     }
 
     /// <summary>Resource pack zips from this PC: picked in a dialog (no paths) or dropped on the tab.</summary>
-    [RelayCommand(CanExecute = nameof(CanChange))]
+    [RelayCommand(CanExecute = nameof(CanChangeResourcePacks))]
     private Task AddLocalResourcePacksAsync() => AddLocalResourcePacksAsync(_dialogs.PickResourcePackZips());
 
-    public bool CanDrop => CanChange;
+    public bool CanDrop => CanChangeResourcePacks;
 
     public async Task AddLocalResourcePacksAsync(IReadOnlyList<string> paths)
     {
         var zips = paths.Where(p => p.EndsWith(".zip", StringComparison.OrdinalIgnoreCase)).ToList();
-        if (zips.Count == 0 || !CanChange)
+        if (zips.Count == 0 || !CanChangeResourcePacks)
         {
             return;
         }
@@ -460,10 +484,10 @@ public sealed partial class PacksViewModel : ObservableObject
             return last is null
                 ? Text.Get("Packs_LocalAlreadyAdded")
                 : DescribeChange(string.Format(Text.Get("Packs_ResourcePackSet"), string.Join(", ", done)), last);
-        });
+        }, live: true);
     }
 
-    private bool CanUse(ModResultViewModel? item) => item is { IsInstalled: false } && CanChange;
+    private bool CanUse(ModResultViewModel? item) => item is { IsInstalled: false } && (IsResourcePacks ? CanChangeResourcePacks : CanChange);
 
     [RelayCommand(CanExecute = nameof(CanRemove))]
     private async Task RemoveAsync(InstalledPackViewModel? item)
@@ -503,10 +527,10 @@ public sealed partial class PacksViewModel : ObservableObject
             : $"{message} {string.Format(Text.Get("Packs_ResourcePackOverlap"), change.Overlaps.Count, change.Overlaps[0].Path, change.Overlaps[0].Winner)}";
     }
 
-    [RelayCommand(CanExecute = nameof(CanChange))]
+    [RelayCommand(CanExecute = nameof(CanChangeResourcePacks))]
     private Task MoveResourcePackUpAsync(ResourcePackItemViewModel? item) => MoveResourcePackAsync(item, -1);
 
-    [RelayCommand(CanExecute = nameof(CanChange))]
+    [RelayCommand(CanExecute = nameof(CanChangeResourcePacks))]
     private Task MoveResourcePackDownAsync(ResourcePackItemViewModel? item) => MoveResourcePackAsync(item, 1);
 
     private async Task MoveResourcePackAsync(ResourcePackItemViewModel? item, int step)
@@ -527,10 +551,10 @@ public sealed partial class PacksViewModel : ObservableObject
             {
                 throw new PacksProblem(string.Format(Text.Get("Packs_SaveFailed"), e.Message));
             }
-        });
+        }, live: true);
     }
 
-    [RelayCommand(CanExecute = nameof(CanChange))]
+    [RelayCommand(CanExecute = nameof(CanChangeResourcePacks))]
     private async Task RemoveResourcePackAsync(ResourcePackItemViewModel? item)
     {
         if (item is null)
@@ -549,10 +573,10 @@ public sealed partial class PacksViewModel : ObservableObject
             {
                 throw new PacksProblem(string.Format(Text.Get("Packs_SaveFailed"), e.Message));
             }
-        });
+        }, live: true);
     }
 
-    [RelayCommand(CanExecute = nameof(CanChange))]
+    [RelayCommand(CanExecute = nameof(CanChangeResourcePacks))]
     private async Task ClearResourcePackAsync()
     {
         var name = ResourcePackName;
@@ -567,7 +591,7 @@ public sealed partial class PacksViewModel : ObservableObject
             {
                 throw new PacksProblem(string.Format(Text.Get("Packs_SaveFailed"), e.Message));
             }
-        });
+        }, live: true);
     }
 
     /// <summary>The merged pack can be hosted at the user's own public link instead of being shared from this PC or the VPS.</summary>
@@ -600,6 +624,7 @@ public sealed partial class PacksViewModel : ObservableObject
             OwnUrlText = string.Empty;
             OwnUrlStatus = null;
             _ = PushToVpsAsync();
+            _ = SendLiveAsync();
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
@@ -625,6 +650,7 @@ public sealed partial class PacksViewModel : ObservableObject
             OwnUrlStatus = Text.Get("Packs_OwnUrlSaved");
             CheckOwnUrlCommand.NotifyCanExecuteChanged();
             _ = PushToVpsAsync();
+            _ = SendLiveAsync();
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
@@ -776,7 +802,8 @@ public sealed partial class PacksViewModel : ObservableObject
     }
 
     /// <param name="sendsBack">Whether a change made by <paramref name="work"/> goes to the VPS afterwards (<see cref="PushToVpsAsync"/>).</param>
-    private async Task RunAsync(string workText, Func<IProgress<double>, Task<string?>> work, bool sendsBack = true)
+    /// <param name="live">Whether <paramref name="work"/> changes the resource pack, which a live server then sends to players.</param>
+    private async Task RunAsync(string workText, Func<IProgress<double>, Task<string?>> work, bool sendsBack = true, bool live = false)
     {
         ErrorText = null;
         DoneText = null;
@@ -789,6 +816,12 @@ public sealed partial class PacksViewModel : ObservableObject
             if (sendsBack)
             {
                 await PushToVpsAsync();
+            }
+
+            if (live && LiveResourcePacks)
+            {
+                WorkText = Text.Get("Packs_LiveSending");
+                DoneText = Join(DoneText, LiveText(await _server.SendResourcePackLiveAsync()));
             }
         }
         catch (PacksProblem e)
@@ -809,6 +842,33 @@ public sealed partial class PacksViewModel : ObservableObject
             Reload();
         }
     }
+
+    /// <summary>Sends the current resource pack to players again, e.g. after the user uploaded the merged zip to their own link.</summary>
+    [RelayCommand(CanExecute = nameof(CanSendLiveNow))]
+    private Task SendLiveNowAsync() => RunAsync(Text.Get("Packs_LiveSending"), _ => Task.FromResult<string?>(null), sendsBack: false, live: true);
+
+    private bool CanSendLiveNow() => ShowSendLive && !IsWorking;
+
+    /// <summary>After a change made outside <see cref="RunAsync"/> (the Required box, the own link).</summary>
+    private async Task SendLiveAsync()
+    {
+        if (LiveResourcePacks && !IsWorking)
+        {
+            await RunAsync(Text.Get("Packs_LiveSending"), _ => Task.FromResult<string?>(null), sendsBack: false, live: true);
+        }
+    }
+
+    private static string? LiveText(LivePackOutcome outcome) => outcome switch
+    {
+        LivePackOutcome.Sent => Text.Get("Packs_LiveSent"),
+        LivePackOutcome.Cleared => Text.Get("Packs_LiveCleared"),
+        LivePackOutcome.NeedsUpload => Text.Get("Packs_LiveNeedsUpload"),
+        LivePackOutcome.Failed => Text.Get("Packs_LiveFailed"),
+        _ => null,
+    };
+
+    private static string? Join(string? first, string? second) =>
+        first is null ? second : second is null ? first : $"{first} {second}";
 
     /// <summary>A failure already worded for the user.</summary>
     private sealed class PacksProblem(string message) : Exception(message);

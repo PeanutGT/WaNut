@@ -81,7 +81,7 @@ public sealed class ResourcePackHost : IAsyncDisposable
                 return;
             }
 
-            await using var file = new FileStream(_zipPath, FileMode.Open, FileAccess.Read, FileShare.Read, 81920, useAsync: true);
+            await using var file = new FileStream(_zipPath, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete, 81920, useAsync: true);
             await WriteHeadAsync(stream, "200 OK", file.Length, timeout.Token).ConfigureAwait(false);
             if (method == "GET")
             {

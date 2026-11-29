@@ -305,7 +305,12 @@
           </StackPanel>
           <Button Content="{res:Text Packs_ClearResourcePack}" Command="{Binding ClearResourcePackCommand}" Padding="12,3" HorizontalAlignment="Left" Margin="0,6,0,0" />
         </StackPanel>
-        <CheckBox Content="{res:Text Packs_Require}" IsChecked="{Binding RequireResourcePack}" IsEnabled="{Binding CanChange}" Margin="0,6,0,0" />
+        <CheckBox Content="{res:Text Packs_Require}" IsChecked="{Binding RequireResourcePack}" IsEnabled="{Binding CanChangeResourcePacks}" Margin="0,6,0,0" />
+        <!-- A Paper server running here: changes above reach players at once; the button sends again, e.g. after an upload to the own link. -->
+        <StackPanel Visibility="{Binding ShowSendLive, Converter={StaticResource Visible}}" Margin="0,6,0,0">
+          <Button Content="{res:Text Packs_LiveSendNow}" Command="{Binding SendLiveNowCommand}" Padding="12,3" HorizontalAlignment="Left" />
+          <TextBlock Text="{res:Text Packs_LiveHint}" Style="{StaticResource Hint}" Margin="0,3,0,0" />
+        </StackPanel>
       </StackPanel>
 
       <!-- Data packs -->

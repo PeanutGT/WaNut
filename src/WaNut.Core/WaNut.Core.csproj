@@ -12,4 +12,9 @@
     <PackageReference Include="Velopack" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- Built from src/WaNut.PackPlugin by scripts/build-pack-plugin.ps1; see PackPlugin. -->
+    <EmbeddedResource Include="Packs\Live\WaNutPacks.jar" LogicalName="WaNut.Core.Packs.Live.WaNutPacks.jar" />
+  </ItemGroup>
+
 </Project>

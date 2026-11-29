@@ -3000,9 +3000,6 @@ Start with the copy on this PC instead? Anything played on the VPS since the las
   <data name="Packs_VpsFailed" xml:space="preserve">
     <value>Couldn't reach the VPS for the packs: {0}. Open the tab again to retry.</value>
   </data>
-  <data name="Packs_StopToChange" xml:space="preserve">
-    <value>Stop the server to change packs.</value>
-  </data>
   <data name="Packs_StopToChangeVps" xml:space="preserve">
     <value>Packs changed in the lists below need the server stopped. Live data packs on the VPS can be changed while it runs.</value>
   </data>
@@ -4324,5 +4321,38 @@ WaNut shares it from this PC while the server runs. Windows will ask for adminis
   </data>
   <data name="Packs_LocalTag" xml:space="preserve">
     <value>from this PC</value>
+  </data>
+  <data name="Packs_StopToChangeLive" xml:space="preserve">
+    <value>Data packs need the server stopped. Resource pack changes are sent to players right away.</value>
+  </data>
+  <data name="Packs_StopToChangeNextStart" xml:space="preserve">
+    <value>Stop the server to change packs. From the next start, resource pack changes reach players without a restart.</value>
+  </data>
+  <data name="Packs_StopToChangeRestart" xml:space="preserve">
+    <value>Stop the server to change packs. Only Paper servers on this PC can switch the resource pack while running; here players get a new pack after a restart.</value>
+  </data>
+  <data name="Packs_LiveSending" xml:space="preserve">
+    <value>Sending the resource pack to players…</value>
+  </data>
+  <data name="Packs_LiveSent" xml:space="preserve">
+    <value>Sent to everyone online; players who join now get it too.</value>
+  </data>
+  <data name="Packs_LiveCleared" xml:space="preserve">
+    <value>Taken away from players on Minecraft 1.20.3 and newer; older games keep it until they rejoin.</value>
+  </data>
+  <data name="Packs_LiveNeedsUpload" xml:space="preserve">
+    <value>Your link does not have the new merged pack yet. Upload it, then press Send to players now.</value>
+  </data>
+  <data name="Packs_LiveFailed" xml:space="preserve">
+    <value>The pack could not be sent to players now; it is used from the next start. The console says more.</value>
+  </data>
+  <data name="Packs_LiveSendNow" xml:space="preserve">
+    <value>Send to players now</value>
+  </data>
+  <data name="Packs_LiveHint" xml:space="preserve">
+    <value>Players get a prompt to download the pack. Nobody has to leave the server.</value>
+  </data>
+  <data name="Server_PackPluginFailed" xml:space="preserve">
+    <value>WaNut could not add its resource pack helper to the plugins folder ({0}). Resource pack changes need a restart during this run.</value>
   </data>
 </root>
