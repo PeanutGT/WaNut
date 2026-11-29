@@ -159,6 +159,19 @@ public sealed class LocalFileSystemAdapterTests : IDisposable
     }
 
     [Fact]
+    public async Task Move_Folder_MovesWithContentsAndNeverReplaces()
+    {
+        await _fs.WriteAllTextAsync("world/DIM-1/region/r.mca", "n");
+        await _fs.WriteAllTextAsync("taken/x.txt", "x");
+
+        await _fs.MoveAsync("world/DIM-1", "world_nether/DIM-1");
+
+        Assert.False(await _fs.ExistsAsync("world/DIM-1"));
+        Assert.Equal("n", await _fs.ReadAllTextAsync("world_nether/DIM-1/region/r.mca"));
+        await Assert.ThrowsAsync<IOException>(() => _fs.MoveAsync("world_nether/DIM-1", "taken"));
+    }
+
+    [Fact]
     public async Task Move_RenamesIntoNewFolderAndNeverReplaces()
     {
         await _fs.WriteAllTextAsync("mods/a.jar", "a");

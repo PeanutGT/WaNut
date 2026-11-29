@@ -310,6 +310,40 @@ public sealed class RemoteVpsAdapter : IServerFileSystem
         Succeeded(result, "Restoring");
     }
 
+    /// <summary>
+    /// Deletes this whole server folder on the VPS, for a deleted server. Only a folder named <paramref name="folderName"/>
+    /// at least two levels down is deleted (the opening already refused system and home folders), and only while it
+    /// still has a server file. The adapter can't be used afterwards.
+    /// </summary>
+    /// <param name="folderName">The server's folder name, which the real path must end with.</param>
+    /// <param name="unitName">The server's systemd service name to remove too, or null.</param>
+    /// <exception cref="WorkspaceRootException">The folder no longer looks like a server folder, or became another folder.</exception>
+    public async Task DeleteServerFolderAsync(string folderName, string? unitName, CancellationToken cancellationToken = default)
+    {
+        var plain = folderName.Length > 0 && folderName is not "." and not ".." && !folderName.StartsWith('.')
+            && folderName.IndexOfAny(['/', '\\', '\0', '\n']) < 0;
+        var segments = Root.Split('/', StringSplitOptions.RemoveEmptyEntries);
+        if (!plain || segments.Length < 3 || segments[^1] != folderName)
+        {
+            throw new WorkspaceRootException(Root, WorkspaceRootProblem.NoServerFiles);
+        }
+
+        if (unitName is not null && !unitName.All(c => char.IsAsciiLetterOrDigit(c) || c is '_' or '-' or '.'))
+        {
+            throw new ArgumentException($"'{unitName}' is not a service name.", nameof(unitName));
+        }
+
+        var doomed = $".wanut-deleting-{folderName}-{Guid.NewGuid():N}";
+        var result = await _session.RunAsync(RemoteFileCommands.DeleteServerFolder(Root, doomed, unitName), cancellationToken: cancellationToken).ConfigureAwait(false);
+        ThrowForGuard(result);
+        if (result.ExitStatus == RemoteFileCommands.ExistsExit)
+        {
+            throw new IOException("A folder from an earlier delete is in the way on the VPS.");
+        }
+
+        Succeeded(result, "Deleting the server folder");
+    }
+
     /// <summary>The same listing without GNU find (BusyBox, some minimal images): slower, folder by folder.</summary>
     private Task<IReadOnlyList<SyncEntry>> ListOverSftpAsync(string full, bool recursive, CancellationToken cancellationToken) =>
         _session.SftpAsync<IReadOnlyList<SyncEntry>>(async sftp =>

@@ -47,13 +47,23 @@ public static class WorldLayout
             .FirstOrDefault(File.Exists);
     }
 
-    private static void Move(string parentDir, string level, bool toSplit)
+    /// <summary>The Nether and End folders a split or join moves, relative to the server folder with '/': from, then to.</summary>
+    public static IEnumerable<(string From, string To)> DimensionMoves(string level, bool toSplit)
     {
         foreach (var (suffix, dimension) in Dimensions)
         {
-            var inside = Path.Combine(parentDir, level, dimension);
-            var split = Path.Combine(parentDir, level + suffix, dimension);
-            var (from, to) = toSplit ? (inside, split) : (split, inside);
+            var inside = $"{level}/{dimension}";
+            var split = $"{level}{suffix}/{dimension}";
+            yield return toSplit ? (inside, split) : (split, inside);
+        }
+    }
+
+    private static void Move(string parentDir, string level, bool toSplit)
+    {
+        foreach (var (relativeFrom, relativeTo) in DimensionMoves(level, toSplit))
+        {
+            var from = Path.Combine(parentDir, relativeFrom.Replace('/', Path.DirectorySeparatorChar));
+            var to = Path.Combine(parentDir, relativeTo.Replace('/', Path.DirectorySeparatorChar));
             if (!Directory.Exists(from))
             {
                 continue;

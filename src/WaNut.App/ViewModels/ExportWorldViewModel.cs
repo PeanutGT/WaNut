@@ -130,8 +130,18 @@ public sealed partial class ExportWorldViewModel : ObservableObject
         {
             var target = IsSaves ? ExportTarget.Saves : ExportTarget.Zip;
             var player = BringInventory ? SelectedPlayer?.Uuid : null;
-            Result = await _exporter.ExportAsync(
-                _server.InstanceDir, new WorldExportRequest(_backup, target, destination, _server.Name, player), new Progress<double>(f => ProgressFraction = f), _cancellation.Token);
+            var request = new WorldExportRequest(_backup, target, destination, _server.Name, player);
+            var progress = new Progress<double>(f => ProgressFraction = f);
+            if (_server.EditsOnVps)
+            {
+                // The newest world is on the VPS: packed there and downloaded once, nothing else comes back.
+                await using var files = await _server.OpenVpsFilesAsync(_cancellation.Token);
+                Result = await _exporter.ExportAsync(files, request, progress, _cancellation.Token);
+            }
+            else
+            {
+                Result = await _exporter.ExportAsync(_server.InstanceDir, request, progress, _cancellation.Token);
+            }
         }
         catch (OperationCanceledException)
         {
@@ -145,9 +155,9 @@ public sealed partial class ExportWorldViewModel : ObservableObject
         {
             ErrorText = Text.Get($"Backups_Problem_{e.Problem}");
         }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException)
+        catch (Exception e) when (e is InvalidDataException || ServerController.IsVpsProblem(e))
         {
-            ErrorText = string.Format(Text.Get("Export_Failed"), e.Message);
+            ErrorText = string.Format(Text.Get("Export_Failed"), ServerController.VpsMessage(e));
         }
         finally
         {

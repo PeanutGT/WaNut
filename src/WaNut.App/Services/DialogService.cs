@@ -22,10 +22,10 @@ public sealed class DialogService(IServiceProvider services) : IDialogService
         return window.ShowDialog() == true ? window.ViewModel.Created : null;
     }
 
-    public InstanceMetadata? ShowChangeServer(InstanceMetadata server, string instanceDir)
+    public InstanceMetadata? ShowChangeServer(InstanceMetadata server, string instanceDir, Func<CancellationToken, Task<WaNut.Core.Storage.IServerFileSystem>>? vpsFiles = null)
     {
         var window = services.GetRequiredService<ChangeServerWindow>();
-        window.ViewModel.Initialize(server, instanceDir);
+        window.ViewModel.Initialize(server, instanceDir, vpsFiles);
         window.Owner = Application.Current.MainWindow;
         return window.ShowDialog() == true ? window.ViewModel.Changed : null;
     }

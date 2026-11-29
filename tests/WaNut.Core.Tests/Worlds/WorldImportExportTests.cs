@@ -2,6 +2,7 @@ using System.IO.Compression;
 using WaNut.Core.Backups;
 using WaNut.Core.Instances;
 using WaNut.Core.Players;
+using WaNut.Core.Storage;
 using WaNut.Core.Tests.TestSupport;
 using WaNut.Core.Worlds;
 using WaNut.Core.Worlds.Nbt;
@@ -255,5 +256,97 @@ public sealed class WorldImportExportTests : IDisposable
         await ImportAsync(WorldScanner.FromZip(zip));
 
         Assert.Equal("overworld", File.ReadAllText(Path.Combine(Server, "world", "region", "r.0.0.mca")));
+    }
+
+    [Fact]
+    public async Task Import_IntoServerFolder_BacksUpThereAndReplacesEveryWorldFolder()
+    {
+        WorldFixture.Create(Path.Combine(Server, "world"), "Old");
+        Directory.CreateDirectory(Path.Combine(Server, "world_nether", "DIM-1"));
+        await using var files = new LocalFileSystemAdapter(Server);
+
+        var result = await _importer.ImportAsync(files, new WorldImportRequest(WorldScanner.FromFolder(NewSource()), ServerType.Vanilla, "1.21.1", null, false));
+
+        Assert.Equal(BackupReason.Import, result.SafetyBackup?.Reason);
+        Assert.Equal($"{BackupStore.FolderName}/{result.SafetyBackup!.FileName}", result.SafetyBackup.FilePath);
+        Assert.Equal("Island", LevelData.ReadDetails(Path.Combine(Server, "world", "level.dat"), "x").LevelName);
+        Assert.False(Directory.Exists(Path.Combine(Server, "world_nether")));
+        Assert.Equal([result.SafetyBackup.FileName], Directory.EnumerateFiles(Path.Combine(Server, BackupStore.FolderName)).Select(Path.GetFileName));
+        Assert.Equal([BackupStore.FolderName, "world"], Directory.EnumerateDirectories(Server).Select(Path.GetFileName).Order());
+    }
+
+    [Fact]
+    public async Task Import_IntoServerFolderPaperLegacy_SplitsNetherAndEnd()
+    {
+        var source = NewSource();
+        Directory.CreateDirectory(Path.Combine(source, "DIM-1", "region"));
+        File.WriteAllText(Path.Combine(source, "DIM-1", "region", "r.0.0.mca"), "nether");
+        await using var files = new LocalFileSystemAdapter(Server);
+
+        await _importer.ImportAsync(files, new WorldImportRequest(WorldScanner.FromFolder(source), ServerType.Paper, "1.21.1", null, false));
+
+        Assert.Equal("nether", File.ReadAllText(Path.Combine(Server, "world_nether", "DIM-1", "region", "r.0.0.mca")));
+        Assert.False(Directory.Exists(Path.Combine(Server, "world", "DIM-1")));
+    }
+
+    [Fact]
+    public async Task Import_IntoServerFolderNotAWorld_ChangesNothing()
+    {
+        WorldFixture.Create(Path.Combine(Server, "world"), "Old");
+        var source = NewSource();
+        File.Delete(Path.Combine(source, "level.dat"));
+        await using var files = new LocalFileSystemAdapter(Server);
+
+        await Assert.ThrowsAsync<WorldException>(() =>
+            _importer.ImportAsync(files, new WorldImportRequest(WorldScanner.FromFolder(source), ServerType.Vanilla, "1.21.1", null, false)));
+
+        Assert.Equal("Old", LevelData.ReadDetails(Path.Combine(Server, "world", "level.dat"), "x").LevelName);
+        Assert.False(Directory.Exists(Path.Combine(Server, BackupStore.FolderName)));
+    }
+
+    [Fact]
+    public async Task Export_FromServerFolderPaperWorld_JoinsDimensionsAndLeavesNoCopyThere()
+    {
+        WorldFixture.Create(Path.Combine(Server, "world"), "Server World");
+        Directory.CreateDirectory(Path.Combine(Server, "world_nether", "DIM-1", "region"));
+        File.WriteAllText(Path.Combine(Server, "world_nether", "DIM-1", "region", "r.0.0.mca"), "nether");
+        var zip = Path.Combine(_temp.Path, "out.zip");
+        await using var files = new LocalFileSystemAdapter(Server);
+
+        var result = await _exporter.ExportAsync(files, new WorldExportRequest(null, ExportTarget.Zip, zip, "Server", null));
+
+        Assert.Equal(zip, result.Path);
+        using var archive = ZipFile.OpenRead(zip);
+        var names = archive.Entries.Select(e => e.FullName).ToList();
+        Assert.Contains("Server/DIM-1/region/r.0.0.mca", names);
+        Assert.Contains("Server/level.dat", names);
+        Assert.Empty(Directory.EnumerateFiles(Path.Combine(Server, BackupStore.FolderName)));
+        Assert.True(Directory.Exists(Path.Combine(Server, "world_nether", "DIM-1")));
+    }
+
+    [Fact]
+    public async Task Export_FromServerFolderToSaves_MovesWorldIn()
+    {
+        WorldFixture.Create(Path.Combine(Server, "world"), "Server World");
+        var saves = Path.Combine(_temp.Path, "saves");
+        Directory.CreateDirectory(saves);
+        await using var files = new LocalFileSystemAdapter(Server);
+
+        var result = await _exporter.ExportAsync(files, new WorldExportRequest(null, ExportTarget.Saves, saves, "Survival", null));
+
+        Assert.Equal(Path.Combine(saves, "Survival"), result.Path);
+        Assert.True(File.Exists(Path.Combine(result.Path, "level.dat")));
+        Assert.Equal(["Survival"], Directory.EnumerateDirectories(saves).Select(Path.GetFileName));
+    }
+
+    [Fact]
+    public async Task Export_FromServerFolderNoWorld_Throws()
+    {
+        await using var files = new LocalFileSystemAdapter(Server);
+
+        var error = await Assert.ThrowsAsync<WorldException>(() =>
+            _exporter.ExportAsync(files, new WorldExportRequest(null, ExportTarget.Zip, Path.Combine(_temp.Path, "x.zip"), "x", null)));
+
+        Assert.Equal(WorldProblem.NoWorld, error.Problem);
     }
 }

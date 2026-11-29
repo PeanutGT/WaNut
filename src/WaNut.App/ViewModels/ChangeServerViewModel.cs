@@ -106,13 +106,18 @@ public sealed partial class ChangeServerViewModel : ObservableObject
         ? string.Format(Text.Get("Change_ModsMoved"), _server!.Type, SelectedType!.Title, $"mods-{_server.Type.ToString().ToLowerInvariant()}")
         : string.Empty;
 
-    public void Initialize(InstanceMetadata server, string instanceDir)
+    /// <summary>Opens the VPS folder when the change happens there; null for the folder on this PC.</summary>
+    private Func<CancellationToken, Task<WaNut.Core.Storage.IServerFileSystem>>? _vpsFiles;
+
+    public void Initialize(InstanceMetadata server, string instanceDir, Func<CancellationToken, Task<WaNut.Core.Storage.IServerFileSystem>>? vpsFiles = null)
     {
+        _vpsFiles = vpsFiles;
         // The type is picked before _server is set, so this does not start a second version load; the window's
         // Loaded event starts the first one.
         SelectedType = ServerTypes.First(t => t.Type == server.Type);
         _server = server;
-        _worldExists = GameSettingsStore.WorldExists(instanceDir);
+        // The copy here may be older than the VPS's, so a world is assumed there: the downgrade warning stays.
+        _worldExists = vpsFiles is not null || GameSettingsStore.WorldExists(instanceDir);
         CurrentText = $"{server.Type} {server.MinecraftVersion}";
         DowngradeWarningText = string.Format(Text.Get("Change_DowngradeWarning"), CurrentText);
     }
@@ -182,7 +187,16 @@ public sealed partial class ChangeServerViewModel : ObservableObject
         OnPropertyChanged(nameof(CanCancelChange));
         try
         {
-            Changed = await _creator.ChangeAsync(_server, SelectedType!.Type, SelectedVersion!, new Progress<CreateServerProgress>(ShowProgress), _cancellation.Token);
+            var progress = new Progress<CreateServerProgress>(ShowProgress);
+            if (_vpsFiles is not null)
+            {
+                await using var files = await _vpsFiles(_cancellation.Token);
+                Changed = await _creator.ChangeAsync(_server, SelectedType!.Type, SelectedVersion!, files, progress, _cancellation.Token);
+            }
+            else
+            {
+                Changed = await _creator.ChangeAsync(_server, SelectedType!.Type, SelectedVersion!, progress, _cancellation.Token);
+            }
         }
         catch (Exception) when (_cancellation.IsCancellationRequested)
         {

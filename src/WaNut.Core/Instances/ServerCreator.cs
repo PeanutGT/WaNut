@@ -3,6 +3,7 @@ using WaNut.Core.Downloads;
 using WaNut.Core.Java;
 using WaNut.Core.Players;
 using WaNut.Core.Settings;
+using WaNut.Core.Storage;
 using WaNut.Core.Versions;
 using WaNut.Core.Worlds;
 
@@ -115,6 +116,273 @@ public sealed class ServerCreator(
         store.Save(changed);
         return changed;
     }
+
+    /// <summary>
+    /// The same change for a server whose newest files are on its VPS, made there through <paramref name="files"/>:
+    /// nothing comes back to this PC. New files are downloaded and checked here first and sent up under temporary
+    /// names, the world is backed up on the VPS, and only then are the old server files removed and the new ones
+    /// renamed into place. Java on this PC is only needed to run the Forge or NeoForge installer.
+    /// </summary>
+    public async Task<InstanceMetadata> ChangeAsync(
+        InstanceMetadata server,
+        ServerType type,
+        GameVersion version,
+        IServerFileSystem files,
+        IProgress<CreateServerProgress>? progress = null,
+        CancellationToken cancellationToken = default)
+    {
+        if (server.Type == type && server.MinecraftVersion == version.Id)
+        {
+            throw new ArgumentException("The server already has this type and version.", nameof(version));
+        }
+
+        progress?.Report(new CreateServerProgress(CreateServerStage.ReadingVersion));
+        var vanilla = await versions.GetServerInfoAsync(version, cancellationToken).ConfigureAwait(false);
+        var javaExe = type is ServerType.Forge or ServerType.NeoForge
+            ? await java.EnsureInstalledAsync(vanilla.JavaMajor, StageProgress(progress, CreateServerStage.DownloadingJava), cancellationToken).ConfigureAwait(false)
+            : string.Empty;
+        var downloaded = await DownloadServerFilesAsync(type, vanilla, javaExe, null, progress, cancellationToken).ConfigureAwait(false);
+
+        // The settings are read and rewritten in a copy of the VPS's server.properties, then sent back.
+        var work = Path.Combine(Path.GetTempPath(), "WaNut", "change-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(work);
+        try
+        {
+            var properties = Path.Combine(work, GameSettingsStore.PropertiesFileName);
+            await files.DownloadFileAsync(GameSettingsStore.PropertiesFileName, properties, cancellationToken: cancellationToken).ConfigureAwait(false);
+            var settings = GameSettingsStore.Load(work, server);
+            var level = GameSettingsStore.LevelName(work);
+
+            var staged = await UploadServerFilesAsync(files, type, downloaded, vanilla.VersionId, work, cancellationToken).ConfigureAwait(false);
+            try
+            {
+                progress?.Report(new CreateServerProgress(CreateServerStage.BackingUp));
+                await new ServerFolderBackups(backups).CreateAsync(files, BackupReason.Change, cancellationToken: cancellationToken).ConfigureAwait(false);
+            }
+            catch
+            {
+                await DeleteQuietlyAsync(files, [.. staged.Files.Select(f => f.Temp), .. staged.Tree is { } tree ? new[] { tree } : []]).ConfigureAwait(false);
+                throw;
+            }
+
+            // From here the old files go: the change no longer stops half-way when cancelled.
+            progress?.Report(new CreateServerProgress(CreateServerStage.WritingFiles));
+            await SwapServerFilesAsync(files, server, staged, CancellationToken.None).ConfigureAwait(false);
+            await MoveDimensionFoldersAsync(files, server, type, vanilla.VersionId, level).ConfigureAwait(false);
+            if (MovesMods(server.Type, type))
+            {
+                await MoveModsAsideAsync(files, server.Type).ConfigureAwait(false);
+            }
+
+            var changed = server with
+            {
+                Type = type,
+                MinecraftVersion = vanilla.VersionId,
+                JavaMajor = vanilla.JavaMajor,
+                LoaderVersion = downloaded.LoaderVersion,
+                ServerJar = downloaded.LaunchJar,
+            };
+
+            changed = GameSettingsStore.Save(work, changed, GameSettingsStore.Load(work, changed), settings);
+            await files.UploadFileAsync(properties, GameSettingsStore.PropertiesFileName, cancellationToken: CancellationToken.None).ConfigureAwait(false);
+            store.Save(changed);
+            return changed;
+        }
+        finally
+        {
+            try
+            {
+                Directory.Delete(work, recursive: true);
+            }
+            catch (IOException)
+            {
+                // Only a temporary copy is left behind.
+            }
+        }
+    }
+
+    /// <summary>
+    /// Sends the new server files up next to the old ones: each top-level file as "&lt;name&gt;.wanut-new", and a Forge
+    /// or NeoForge install's folders (libraries/) as one .tar.gz in the backups folder, which never syncs.
+    /// </summary>
+    private static async Task<StagedFiles> UploadServerFilesAsync(
+        IServerFileSystem files, ServerType type, ServerFiles downloaded, string gameVersion, string work, CancellationToken cancellationToken)
+    {
+        var sources = downloaded.Copies.ToList();
+        var folders = new List<string>();
+        if (downloaded.Tree is { } tree)
+        {
+            sources.AddRange(Directory.EnumerateFiles(tree).Select(f => (f, Path.GetFileName(f))).Where(f => f.Item2 != InstalledMarker));
+            folders.AddRange(Directory.EnumerateDirectories(tree).Select(Path.GetFileName).OfType<string>());
+        }
+
+        var staged = new List<(string Temp, string Final)>();
+        string? treeArchive = null;
+        try
+        {
+            foreach (var (cached, fileName) in sources)
+            {
+                var local = cached;
+                if (type == ServerType.Fabric && fileName == FabricClient.LauncherFileName)
+                {
+                    local = Path.Combine(work, fileName);
+                    File.Copy(cached, local, overwrite: true);
+                    FabricClient.WriteInstallProperties(local, downloaded.LoaderVersion!, gameVersion);
+                }
+
+                var temp = fileName + ".wanut-new";
+                await files.UploadFileAsync(local, temp, cancellationToken: cancellationToken).ConfigureAwait(false);
+                staged.Add((temp, fileName));
+            }
+
+            if (folders.Count > 0)
+            {
+                var packed = Path.Combine(work, "server-files.tar.gz");
+                await using (var file = new FileStream(packed, FileMode.Create, FileAccess.Write, FileShare.None, 81920, useAsync: true))
+                await using (var gzip = new System.IO.Compression.GZipStream(file, System.IO.Compression.CompressionLevel.Fastest))
+                {
+                    // Top-level files in it are ignored: only the folders are swapped in.
+                    await System.Formats.Tar.TarFile.CreateFromDirectoryAsync(downloaded.Tree!, gzip, includeBaseDirectory: false, cancellationToken).ConfigureAwait(false);
+                }
+
+                treeArchive = $"{BackupStore.FolderName}/{StagingFolder}-{Guid.NewGuid():N}.tar.gz";
+                await files.UploadFileAsync(packed, treeArchive, cancellationToken: cancellationToken).ConfigureAwait(false);
+            }
+        }
+        catch
+        {
+            await DeleteQuietlyAsync(files, [.. staged.Select(s => s.Temp), .. treeArchive is null ? [] : new[] { treeArchive }]).ConfigureAwait(false);
+            throw;
+        }
+
+        return new StagedFiles(type, staged, treeArchive, folders);
+    }
+
+    /// <summary>The VPS version of <see cref="ReplaceServerFiles"/>, once the new files are up (<see cref="UploadServerFilesAsync"/>).</summary>
+    private static async Task SwapServerFilesAsync(IServerFileSystem files, InstanceMetadata old, StagedFiles staged, CancellationToken cancellationToken)
+    {
+        var top = await files.ListDirectoryAsync(string.Empty, cancellationToken: cancellationToken).ConfigureAwait(false);
+        var gone = new HashSet<string>(StringComparer.Ordinal);
+
+        // instance.json can be edited by hand, so only a plain file name from it is ever deleted.
+        foreach (var name in new[] { VanillaJar, FabricClient.LauncherFileName, old.ServerJar }.Where(IsPlainFileName))
+        {
+            gone.Add(name);
+        }
+
+        if (old.Type is ServerType.Forge or ServerType.NeoForge)
+        {
+            foreach (var node in top.Where(n => !n.IsDirectory && ForgeFilePatterns.Any(p => System.IO.Enumeration.FileSystemName.MatchesSimpleExpression(p, n.Name))))
+            {
+                gone.Add(node.Name);
+            }
+        }
+
+        // The tree's folders are swapped in one step below instead, which also removes the old ones.
+        var unpacked = old.Type == ServerType.Paper ? UnpackedFolders.Append(PaperCacheFolder) : UnpackedFolders;
+        foreach (var folder in unpacked.Where(f => !staged.Folders.Contains(f, StringComparer.Ordinal)))
+        {
+            gone.Add(folder);
+        }
+
+        // A new file's name must be free for its rename, which never replaces.
+        foreach (var (_, final) in staged.Files)
+        {
+            gone.Add(final);
+        }
+
+        var present = top.Select(n => n.Name).ToHashSet(StringComparer.Ordinal);
+        await files.DeleteBatchAsync(gone.Where(present.Contains), cancellationToken).ConfigureAwait(false);
+
+        if (staged.Tree is { } archive)
+        {
+            try
+            {
+                await files.ReplaceFoldersFromArchiveAsync(archive, staged.Folders, cancellationToken).ConfigureAwait(false);
+            }
+            finally
+            {
+                await DeleteQuietlyAsync(files, [archive]).ConfigureAwait(false);
+            }
+        }
+
+        foreach (var (temp, final) in staged.Files)
+        {
+            await files.MoveAsync(temp, final, cancellationToken).ConfigureAwait(false);
+        }
+    }
+
+    private static bool IsPlainFileName(string name) =>
+        name.Length > 0 && Path.GetFileName(name) == name && name is not "." and not ".." && !name.Contains('/', StringComparison.Ordinal);
+
+    /// <summary>The VPS version of <see cref="MoveDimensionFolders"/>.</summary>
+    private static async Task MoveDimensionFoldersAsync(IServerFileSystem files, InstanceMetadata old, ServerType type, string gameVersion, string level)
+    {
+        var fromSplit = WorldLayout.SplitsDimensions(old.Type, old.MinecraftVersion);
+        var toSplit = WorldLayout.SplitsDimensions(type, gameVersion);
+        if (fromSplit == toSplit || (!fromSplit && !WorldLayout.IsLegacyVersion(old.MinecraftVersion)) || !BackupStore.IsPlainName(level))
+        {
+            return;
+        }
+
+        foreach (var (from, to) in WorldLayout.DimensionMoves(level, toSplit))
+        {
+            if (!await files.ExistsAsync(from).ConfigureAwait(false))
+            {
+                continue;
+            }
+
+            // A leftover folder from an earlier switch is older than the one being moved; the change backup holds it.
+            if (await files.ExistsAsync(to).ConfigureAwait(false))
+            {
+                await files.DeleteBatchAsync([to]).ConfigureAwait(false);
+            }
+
+            await files.MoveAsync(from, to).ConfigureAwait(false);
+        }
+    }
+
+    /// <summary>The VPS version of <see cref="MoveModsAside"/>. The loader makes a new mods/ on its first start.</summary>
+    private static async Task MoveModsAsideAsync(IServerFileSystem files, ServerType oldType)
+    {
+        IReadOnlyList<ServerFileNode> mods;
+        try
+        {
+            mods = await files.ListDirectoryAsync(ModsFolder).ConfigureAwait(false);
+        }
+        catch (DirectoryNotFoundException)
+        {
+            return;
+        }
+
+        if (mods.Count == 0)
+        {
+            return;
+        }
+
+        var baseName = $"{ModsFolder}-{oldType.ToString().ToLowerInvariant()}";
+        var target = baseName;
+        for (var n = 2; await files.ExistsAsync(target).ConfigureAwait(false); n++)
+        {
+            target = $"{baseName}-{n}";
+        }
+
+        await files.MoveAsync(ModsFolder, target).ConfigureAwait(false);
+    }
+
+    private static async Task DeleteQuietlyAsync(IServerFileSystem files, IReadOnlyList<string> paths)
+    {
+        try
+        {
+            await files.DeleteBatchAsync(paths, CancellationToken.None).ConfigureAwait(false);
+        }
+        catch (Exception e) when (e is IOException or InvalidOperationException or UnauthorizedAccessException or Renci.SshNet.Common.SshException)
+        {
+            // Only "*.wanut-new" copies are left; the next change replaces them.
+        }
+    }
+
+    private sealed record StagedFiles(ServerType Type, IReadOnlyList<(string Temp, string Final)> Files, string? Tree, IReadOnlyList<string> Folders);
 
     public async Task<InstanceMetadata> CreateAsync(
         CreateServerRequest request,

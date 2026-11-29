@@ -59,12 +59,20 @@ internal static class WorldMessages
     /// "Install the mods too" after the world is in place. A failure here never undoes the import: the world is
     /// fine, and the mods can still be added on the Mods tab.
     /// </summary>
-    public static async Task<string> InstallModsAsync(
-        ModLibrary library, string instanceDir, string gameVersion, WorldSource source, IProgress<double> progress, CancellationToken cancellationToken)
+    public static Task<string> InstallModsAsync(
+        ModLibrary library, string instanceDir, string gameVersion, WorldSource source, IProgress<double> progress, CancellationToken cancellationToken) =>
+        InstallModsAsync(platform => library.InstallCopiesAsync(instanceDir, platform, gameVersion, source.ModPaths, progress, cancellationToken), source);
+
+    /// <summary>The same, into a server folder on the VPS.</summary>
+    public static Task<string> InstallModsAsync(
+        ModLibrary library, WaNut.Core.Storage.IServerFileSystem files, string gameVersion, WorldSource source, IProgress<double> progress, CancellationToken cancellationToken) =>
+        InstallModsAsync(platform => library.InstallCopiesAsync(files, platform, gameVersion, source.ModPaths, progress, cancellationToken), source);
+
+    private static async Task<string> InstallModsAsync(Func<ModPlatform, Task<ModCopyResult>> install, WorldSource source)
     {
         try
         {
-            var result = await library.InstallCopiesAsync(instanceDir, ModPlatform.For(source.ModServerType!.Value)!, gameVersion, source.ModPaths, progress, cancellationToken);
+            var result = await install(ModPlatform.For(source.ModServerType!.Value)!);
             return ModNotes(result);
         }
         catch (OperationCanceledException)

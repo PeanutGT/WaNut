@@ -251,6 +251,91 @@ public sealed class RemoteVpsAdapterSshTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task MoveAsync_Folder_MovesWithContentsAndNeverReplaces()
+    {
+        await using var files = await RemoteVpsAdapter.OpenAsync(_session, _root);
+        await files.WriteAllTextAsync("world/DIM-1/region/r.mca", "n");
+        await files.WriteAllTextAsync("taken/x.txt", "x");
+
+        await files.MoveAsync("world/DIM-1", "world_nether/DIM-1");
+
+        Assert.False(await files.ExistsAsync("world/DIM-1"));
+        Assert.Equal("n", await files.ReadAllTextAsync("world_nether/DIM-1/region/r.mca"));
+        await Assert.ThrowsAsync<IOException>(() => files.MoveAsync("world_nether/DIM-1", "taken"));
+        Assert.Equal("x", await files.ReadAllTextAsync("taken/x.txt"));
+    }
+
+    [Fact]
+    public async Task DeleteServerFolderAsync_DeletesOnlyThatFolder()
+    {
+        var server = $"{_root}/servers/my-server";
+        var sibling = $"{_root}/servers/other";
+        await _session.RunAsync($"mkdir -p {RemoteShell.Home(server + "/world")} {RemoteShell.Home(sibling)} && touch {RemoteShell.Home(server + "/server.properties")} {RemoteShell.Home(sibling + "/server.properties")}");
+        var outside = $"{_root}/outside";
+        await _session.RunAsync($"mkdir -p {RemoteShell.Home(outside)} && touch {RemoteShell.Home(outside + "/keep.txt")} && ln -s \"$HOME\"/{RemoteShell.Quote(outside)} {RemoteShell.Home(server + "/link")}");
+        await using var files = await RemoteVpsAdapter.OpenAsync(_session, server);
+
+        await files.DeleteServerFolderAsync("my-server", "wanut-test-my-server.service");
+
+        var left = await _session.RunAsync($"ls -A {RemoteShell.Home(_root + "/servers")}; ls {RemoteShell.Home(outside)}");
+        Assert.Equal("other\nkeep.txt\n", left.Output);
+    }
+
+    [Fact]
+    public async Task DeleteServerFolderAsync_OtherNameOrNoServerFiles_RefusedAndKeepsFiles()
+    {
+        var server = $"{_root}/servers/my-server";
+        await _session.RunAsync($"mkdir -p {RemoteShell.Home(server)} && touch {RemoteShell.Home(server + "/notes.txt")}");
+        await using var files = await RemoteVpsAdapter.OpenAsync(_session, server);
+
+        await Assert.ThrowsAsync<WorkspaceRootException>(() => files.DeleteServerFolderAsync("other-server", null));
+        await Assert.ThrowsAsync<WorkspaceRootException>(() => files.DeleteServerFolderAsync("my-server", null));
+        await Assert.ThrowsAsync<ArgumentException>(() => files.DeleteServerFolderAsync("my-server", "x; rm -rf ~"));
+
+        Assert.True(await files.ExistsAsync("notes.txt"));
+    }
+
+    [Fact]
+    public async Task ImportThenExport_OnVps_SwapsWorldAndDownloadsIt()
+    {
+        await using var files = await RemoteVpsAdapter.OpenAsync(_session, _root);
+        await files.WriteAllTextAsync("server.properties", "level-name=world\nonline-mode=false\n");
+        await files.WriteAllTextAsync("world/level.dat", "old");
+        var clock = new FakeClock(new DateTimeOffset(2026, 11, 29, 9, 30, 0, TimeSpan.Zero));
+        var backups = new Core.Backups.BackupStore(clock);
+        var source = WorldFixture.Create(Path.Combine(_dir.Path, "saves", "Island"), "Island");
+        var importer = new Core.Worlds.WorldImporter(backups, new Core.Players.MojangProfiles(new HttpClient()), clock);
+
+        var result = await importer.ImportAsync(files, new Core.Worlds.WorldImportRequest(Core.Worlds.WorldScanner.FromFolder(source), Core.Instances.ServerType.Paper, "1.21.1", null, false));
+        var zip = Path.Combine(_dir.Path, "out.zip");
+        await new Core.Worlds.WorldExporter(backups, clock).ExportAsync(files, new Core.Worlds.WorldExportRequest(null, Core.Worlds.ExportTarget.Zip, zip, "Island", null));
+
+        Assert.Equal(Core.Backups.BackupReason.Import, result.SafetyBackup!.Reason);
+        Assert.Equal(["backups/" + result.SafetyBackup.FileName], (await files.ListDirectoryAsync("backups")).Select(n => n.Path));
+        Assert.True(await files.ExistsAsync("world/region/r.0.0.mca"));
+        using var archive = ZipFile.OpenRead(zip);
+        Assert.Contains(archive.Entries, e => e.FullName == "Island/level.dat");
+    }
+
+    [Fact]
+    public async Task MirrorPullThenPush_OnVps_CopiesOnlyThePacks()
+    {
+        await using var files = await RemoteVpsAdapter.OpenAsync(_session, _root);
+        await files.WriteAllTextAsync("server.properties", "level-name=world\n");
+        await files.WriteAllTextAsync("world/datapacks/vps.zip", "v");
+        await files.WriteAllTextAsync("world/region/r.0.0.mca", "region");
+        var local = Path.Combine(_dir.Path, "pc");
+
+        await Core.Packs.PackLibrary.PullAsync(files, local);
+        File.Move(Path.Combine(local, "world", "datapacks", "vps.zip"), Path.Combine(local, "world", "datapacks", "renamed.zip"));
+        await Core.Packs.PackLibrary.PushAsync(files, local);
+
+        Assert.False(File.Exists(Path.Combine(local, "world", "region", "r.0.0.mca")));
+        Assert.Equal(["world/datapacks/renamed.zip"], (await files.ListDirectoryAsync("world/datapacks")).Select(n => n.Path));
+        Assert.Equal("region", await files.ReadAllTextAsync("world/region/r.0.0.mca"));
+    }
+
+    [Fact]
     public async Task MoveAsync_ThroughLinkOutOfFolder_Refused()
     {
         var outside = $"wanut-test/outside-{Guid.NewGuid():N}";

@@ -84,6 +84,8 @@ public sealed partial class PacksViewModel : ObservableObject
             {
                 ResourcePack = ResourcePack with { Required = value };
             }
+
+            _ = PushToVpsAsync();
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
@@ -157,12 +159,30 @@ public sealed partial class PacksViewModel : ObservableObject
 
     public bool IsWorking => WorkText is not null;
 
-    /// <summary>False while the newest copy of the server's files is on the VPS; the live panel stays usable then.</summary>
-    public bool CanEditFiles => !_server.FilesOnVps;
+    /// <summary>
+    /// The pack files here can change: with the newest files here, or once the VPS's pack files were copied here
+    /// (<see cref="PullFromVpsAsync"/>) while the server is stopped there. The live panel stays usable while it runs.
+    /// </summary>
+    public bool CanEditFiles => !_server.FilesOnVps || (OnTheVps && _vpsCopyReady);
 
-    internal void OnVpsStateChanged() => OnPropertyChanged(nameof(CanEditFiles));
+    /// <summary>The newest files are on the VPS and the server is stopped: packs are edited there (<see cref="ServerViewModel.ConfigOnVps"/>).</summary>
+    private bool OnTheVps => _server.ConfigOnVps;
 
-    public bool CanChange => _server.Status == ServerStatus.Stopped && !_server.IsPreparing && !IsWorking;
+    public bool ShowVpsNote => OnTheVps;
+
+    /// <summary>The pack files here match the VPS's, so a change can be made here and sent back.</summary>
+    private bool _vpsCopyReady;
+
+    private bool _shownOnce;
+
+    internal void OnVpsStateChanged()
+    {
+        // A run, or files coming back or going up, may have changed the VPS's packs: read them again.
+        _vpsCopyReady = false;
+        OnServerStatusChanged();
+    }
+
+    public bool CanChange => _server.Status == ServerStatus.Stopped && !_server.IsPreparing && !IsWorking && CanEditFiles;
 
     public bool ShowStopToChange => _server.IsRunning;
 
@@ -225,9 +245,18 @@ public sealed partial class PacksViewModel : ObservableObject
     public void OnShown()
     {
         Hotplug.OnShown();
+        _shownOnce = true;
         if (IsWorking)
         {
             return;
+        }
+
+        // No cache: the VPS's packs are read again each time the tab opens, since the Files tab may have changed them.
+        _vpsCopyReady = false;
+        OnPropertyChanged(nameof(CanEditFiles));
+        if (OnTheVps)
+        {
+            _ = PullFromVpsAsync();
         }
 
         Reload();
@@ -239,7 +268,28 @@ public sealed partial class PacksViewModel : ObservableObject
 
     internal void OnServerStatusChanged()
     {
+        // A run on the VPS rewrites its server.properties, so its packs are read again once it stopped.
+        if (_server.FilesOnVps && _server.Status != ServerStatus.Stopped)
+        {
+            _vpsCopyReady = false;
+        }
+        else if (_shownOnce && OnTheVps && !_vpsCopyReady)
+        {
+            _ = PullFromVpsAsync();
+        }
+
+        OnPropertyChanged(nameof(CanEditFiles));
+        OnPropertyChanged(nameof(ShowVpsNote));
+        NotifyChangeState();
+    }
+
+    private void NotifyChangeState()
+    {
         OnPropertyChanged(nameof(CanChange));
+        OnPropertyChanged(nameof(CanEditFiles));
+        OnPropertyChanged(nameof(CanDrop));
+        AddLocalResourcePacksCommand.NotifyCanExecuteChanged();
+        OpenFolderCommand.NotifyCanExecuteChanged();
         OnPropertyChanged(nameof(ShowStopToChange));
         Hotplug.OnServerStatusChanged();
         OnPropertyChanged(nameof(StopToChangeText));
@@ -428,7 +478,7 @@ public sealed partial class PacksViewModel : ObservableObject
             try
             {
                 _library.RemoveDatapack(_server.InstanceDir, item.Pack);
-                return Task.FromResult(string.Format(Text.Get("Mods_Removed"), item.Name));
+                return Task.FromResult<string?>(string.Format(Text.Get("Mods_Removed"), item.Name));
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException)
             {
@@ -471,7 +521,7 @@ public sealed partial class PacksViewModel : ObservableObject
             try
             {
                 var change = _library.MoveResourcePack(_server.InstanceDir, item.Entry.FileName, item.Index + step);
-                return Task.FromResult(DescribeChange(string.Format(Text.Get("Packs_ResourcePackMoved"), item.Name), change));
+                return Task.FromResult<string?>(DescribeChange(string.Format(Text.Get("Packs_ResourcePackMoved"), item.Name), change));
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException)
             {
@@ -493,7 +543,7 @@ public sealed partial class PacksViewModel : ObservableObject
             try
             {
                 var change = _library.RemoveResourcePack(_server.InstanceDir, item.Entry.FileName);
-                return Task.FromResult(DescribeChange(string.Format(Text.Get("Packs_ResourcePackCleared"), item.Name), change));
+                return Task.FromResult<string?>(DescribeChange(string.Format(Text.Get("Packs_ResourcePackCleared"), item.Name), change));
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException)
             {
@@ -511,7 +561,7 @@ public sealed partial class PacksViewModel : ObservableObject
             try
             {
                 _library.ClearResourcePack(_server.InstanceDir);
-                return Task.FromResult(string.Format(Text.Get("Packs_ResourcePackCleared"), name));
+                return Task.FromResult<string?>(string.Format(Text.Get("Packs_ResourcePackCleared"), name));
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException)
             {
@@ -549,6 +599,7 @@ public sealed partial class PacksViewModel : ObservableObject
             _library.SetCustomPackUrl(_server.InstanceDir, null);
             OwnUrlText = string.Empty;
             OwnUrlStatus = null;
+            _ = PushToVpsAsync();
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
@@ -573,6 +624,7 @@ public sealed partial class PacksViewModel : ObservableObject
             OwnUrlText = url.AbsoluteUri;
             OwnUrlStatus = Text.Get("Packs_OwnUrlSaved");
             CheckOwnUrlCommand.NotifyCanExecuteChanged();
+            _ = PushToVpsAsync();
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
@@ -631,7 +683,10 @@ public sealed partial class PacksViewModel : ObservableObject
         }
     }
 
-    [RelayCommand]
+    /// <summary>The copy here of a VPS server's datapacks folder doesn't go back by itself, so the folder only opens for a server here.</summary>
+    private bool CanOpenFolder() => !_server.FilesOnVps;
+
+    [RelayCommand(CanExecute = nameof(CanOpenFolder))]
     private void OpenFolder()
     {
         try
@@ -664,7 +719,64 @@ public sealed partial class PacksViewModel : ObservableObject
         }
     }
 
-    private async Task RunAsync(string workText, Func<IProgress<double>, Task<string>> work)
+    /// <summary>Copies the VPS's pack files here, so the tab shows and changes what the VPS really has.</summary>
+    private async Task PullFromVpsAsync()
+    {
+        if (!OnTheVps || _vpsCopyReady || IsWorking)
+        {
+            return;
+        }
+
+        await RunAsync(Text.Get("Packs_VpsReading"), async _ =>
+        {
+            try
+            {
+                await using var files = await _server.OpenVpsFilesAsync(CancellationToken.None);
+                await PackLibrary.PullAsync(files, _server.InstanceDir);
+            }
+            catch (InvalidDataException e)
+            {
+                throw new PacksProblem(string.Format(Text.Get("Packs_ListFailed"), e.Message));
+            }
+
+            _vpsCopyReady = OnTheVps;
+            NotifyChangeState();
+            return null;
+        }, sendsBack: false);
+    }
+
+    /// <summary>Sends a change made here to the VPS. When that fails, the tab reads the VPS again next time it opens.</summary>
+    private async Task PushToVpsAsync()
+    {
+        if (!OnTheVps || !_vpsCopyReady)
+        {
+            return;
+        }
+
+        try
+        {
+            await using var files = await _server.OpenVpsFilesAsync(CancellationToken.None);
+            await PackLibrary.PushAsync(files, _server.InstanceDir);
+        }
+        catch (Exception e) when (ServerController.IsVpsProblem(e) || e is InvalidDataException)
+        {
+            MarkVpsCopyStale();
+            DoneText = null;
+            ErrorText = string.Format(Text.Get("Packs_VpsFailed"), ServerController.VpsMessage(e));
+        }
+    }
+
+    private void MarkVpsCopyStale()
+    {
+        if (_server.FilesOnVps)
+        {
+            _vpsCopyReady = false;
+            NotifyChangeState();
+        }
+    }
+
+    /// <param name="sendsBack">Whether a change made by <paramref name="work"/> goes to the VPS afterwards (<see cref="PushToVpsAsync"/>).</param>
+    private async Task RunAsync(string workText, Func<IProgress<double>, Task<string?>> work, bool sendsBack = true)
     {
         ErrorText = null;
         DoneText = null;
@@ -674,10 +786,21 @@ public sealed partial class PacksViewModel : ObservableObject
         try
         {
             DoneText = await work(new Progress<double>(f => WorkFraction = f));
+            if (sendsBack)
+            {
+                await PushToVpsAsync();
+            }
         }
         catch (PacksProblem e)
         {
+            // A change that stopped half-way may have left the copy here different from the VPS's.
+            MarkVpsCopyStale();
             ErrorText = e.Message;
+        }
+        catch (Exception e) when (ServerController.IsVpsProblem(e))
+        {
+            MarkVpsCopyStale();
+            ErrorText = string.Format(Text.Get("Packs_VpsFailed"), ServerController.VpsMessage(e));
         }
         finally
         {

@@ -13,7 +13,8 @@ public interface IDialogService
     InstanceMetadata? ShowCreateServer();
 
     /// <summary>Shows the "Change type or version" window. Returns the changed server, or null if nothing changed.</summary>
-    InstanceMetadata? ShowChangeServer(InstanceMetadata server, string instanceDir);
+    /// <param name="vpsFiles">Opens the server's folder on its VPS when the change happens there (its newest files are there), else null.</param>
+    InstanceMetadata? ShowChangeServer(InstanceMetadata server, string instanceDir, Func<CancellationToken, Task<WaNut.Core.Storage.IServerFileSystem>>? vpsFiles = null);
 
     /// <summary>Shows the App settings window.</summary>
     void ShowAppSettings();

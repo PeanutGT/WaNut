@@ -224,13 +224,32 @@ public sealed class ModLibrary(ModrinthClient modrinth, FileDownloader downloade
     /// copied: WaNut cannot tell whether they run on a server, and a client-only mod stops the server from starting.
     /// Only call while the server is stopped.
     /// </summary>
-    public async Task<ModCopyResult> InstallCopiesAsync(
+    public Task<ModCopyResult> InstallCopiesAsync(
         string instanceDir,
         ModPlatform platform,
         string gameVersion,
         IReadOnlyList<string> jarPaths,
         IProgress<double>? progress = null,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default) =>
+        InstallCopiesAsync(new LocalModFiles(instanceDir), platform, gameVersion, jarPaths, progress, cancellationToken);
+
+    /// <summary>The same as <see cref="InstallCopiesAsync(string, ModPlatform, string, IReadOnlyList{string}, IProgress{double}?, CancellationToken)"/>, in <paramref name="files"/>.</summary>
+    public Task<ModCopyResult> InstallCopiesAsync(
+        IServerFileSystem files,
+        ModPlatform platform,
+        string gameVersion,
+        IReadOnlyList<string> jarPaths,
+        IProgress<double>? progress = null,
+        CancellationToken cancellationToken = default) =>
+        InstallCopiesAsync(new ServerModFiles(files), platform, gameVersion, jarPaths, progress, cancellationToken);
+
+    private async Task<ModCopyResult> InstallCopiesAsync(
+        IModFiles files,
+        ModPlatform platform,
+        string gameVersion,
+        IReadOnlyList<string> jarPaths,
+        IProgress<double>? progress,
+        CancellationToken cancellationToken)
     {
         // The same jar twice (two copies in one folder) counts once.
         var fileNames = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
@@ -260,7 +279,7 @@ public sealed class ModLibrary(ModrinthClient modrinth, FileDownloader downloade
             try
             {
                 // These mods already ran together in the game, so Modrinth's incompatibility marks are not checked.
-                var result = await InstallAsync(instanceDir, platform, gameVersion, wanted[i].Id, wanted[i].Title, allowIncompatible: true, projectProgress, cancellationToken).ConfigureAwait(false);
+                var result = await InstallAsync(files, platform, gameVersion, wanted[i].Id, wanted[i].Title, true, projectProgress, null, cancellationToken).ConfigureAwait(false);
                 installed.AddRange(result.Installed);
                 noVersion.AddRange(result.MissingDependencies);
             }

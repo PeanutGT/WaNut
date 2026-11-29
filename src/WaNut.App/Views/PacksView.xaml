@@ -232,7 +232,13 @@
         </ItemsControl>
       </StackPanel>
 
-      <!-- Everything below changes files here, so it is locked while the newest copy is on the VPS. The live panel above is not. -->
+      <Border Style="{StaticResource NoticeBanner}" Margin="0,0,0,12"
+              Visibility="{Binding ShowVpsNote, Converter={StaticResource Visible}}">
+        <TextBlock Text="{res:Text Packs_OnVps}" TextWrapping="Wrap" />
+      </Border>
+
+      <!-- Everything below changes files here: while the newest copy is on the VPS, only once its packs were copied here
+           (they go back after each change), and never while it runs there. The live panel above is not locked. -->
       <StackPanel IsEnabled="{Binding CanEditFiles}">
       <!-- Server resource pack -->
       <TextBlock Text="{res:Text Packs_ResourcePack}" Style="{StaticResource SectionCaption}" Margin="0,0,0,6" />
