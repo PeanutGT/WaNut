@@ -1,0 +1,9 @@
+name: WaNutPacks
+version: ${project.version}
+main: io.github.peanutgt.wanut.packs.WaNutPacksPlugin
+api-version: '1.16'
+description: Lets WaNut send a new resource pack to players without a server restart.
+commands:
+  wanutpack:
+    description: Used by WaNut from the server console only (the plugin refuses players).
+    usage: /wanutpack set <url> <sha1> <required> | /wanutpack clear

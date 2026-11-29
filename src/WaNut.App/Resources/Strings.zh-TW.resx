@@ -2980,9 +2980,6 @@ WaNut 仍然開著，你的伺服器也繼續執行。如果畫面看起來不�
   <data name="Packs_VpsFailed" xml:space="preserve">
     <value>連不上 VPS，資源包沒有更新：{0}。重新打開這個分頁再試一次。</value>
   </data>
-  <data name="Packs_StopToChange" xml:space="preserve">
-    <value>停止伺服器後才能變更。</value>
-  </data>
   <data name="Packs_StopToChangeVps" xml:space="preserve">
     <value>下方清單的資料包要先停止伺服器才能變更；VPS 上的即時資料包不用停止，可以直接更換。</value>
   </data>
@@ -4304,5 +4301,38 @@ WaNut 仍然開著，你的伺服器也繼續執行。如果畫面看起來不�
   </data>
   <data name="Packs_LocalTag" xml:space="preserve">
     <value>來自這台電腦</value>
+  </data>
+  <data name="Packs_StopToChangeLive" xml:space="preserve">
+    <value>資料包要先停止伺服器才能改。資源包的變更會立刻送給玩家。</value>
+  </data>
+  <data name="Packs_StopToChangeNextStart" xml:space="preserve">
+    <value>先停止伺服器才能改包。下次啟動後，資源包的變更不用重開就會送到玩家那裡。</value>
+  </data>
+  <data name="Packs_StopToChangeRestart" xml:space="preserve">
+    <value>先停止伺服器才能改包。只有這台電腦上的 Paper 伺服器能在執行中換資源包；這種伺服器要重開，玩家才會拿到新的資源包。</value>
+  </data>
+  <data name="Packs_LiveSending" xml:space="preserve">
+    <value>正在把資源包送給玩家…</value>
+  </data>
+  <data name="Packs_LiveSent" xml:space="preserve">
+    <value>已經送給線上所有玩家；現在加入的玩家也會拿到。</value>
+  </data>
+  <data name="Packs_LiveCleared" xml:space="preserve">
+    <value>Minecraft 1.20.3 以後的玩家已經拿掉資源包；更舊的版本要重新加入才會拿掉。</value>
+  </data>
+  <data name="Packs_LiveNeedsUpload" xml:space="preserve">
+    <value>你的連結裡還不是新的合併資源包。先上傳，再按「現在送給玩家」。</value>
+  </data>
+  <data name="Packs_LiveFailed" xml:space="preserve">
+    <value>現在沒辦法把資源包送給玩家；下次啟動時會用新的。主控台有詳細原因。</value>
+  </data>
+  <data name="Packs_LiveSendNow" xml:space="preserve">
+    <value>現在送給玩家</value>
+  </data>
+  <data name="Packs_LiveHint" xml:space="preserve">
+    <value>玩家會看到下載資源包的提示，不用離開伺服器。</value>
+  </data>
+  <data name="Server_PackPluginFailed" xml:space="preserve">
+    <value>WaNut 沒辦法把資源包小幫手放進 plugins 資料夾（{0}）。這次執行中換資源包要重開伺服器。</value>
   </data>
 </root>

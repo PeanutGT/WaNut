@@ -353,6 +353,12 @@ public sealed partial class ServerViewModel : ObservableObject
     internal string? VpsUnitName => _controller.VpsUnitName(this);
 
     /// <summary>Opens this server's folder on its VPS; dispose it to close the connection.</summary>
+    /// <summary>WaNut's pack plugin was in place when this run started here, so resource pack changes reach players now.</summary>
+    internal bool LivePacks { get; set; }
+
+    /// <inheritdoc cref="ServerController.SendResourcePackLiveAsync"/>
+    internal Task<LivePackOutcome> SendResourcePackLiveAsync() => _controller.SendResourcePackLiveAsync(this);
+
     internal Task<Core.Storage.IServerFileSystem> OpenVpsFilesAsync(CancellationToken cancellationToken) => _controller.OpenVpsFilesAsync(this, cancellationToken);
 
     /// <summary>Players can change while a VPS server runs (through its console), not while its files are away.</summary>

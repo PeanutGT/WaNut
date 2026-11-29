@@ -11,6 +11,7 @@ using WaNut.Core.Hosting;
 using WaNut.Core.Hotplug;
 using WaNut.Core.Network;
 using WaNut.Core.Packs;
+using WaNut.Core.Packs.Live;
 using WaNut.Core.Remote;
 using WaNut.Core.Remote.Files;
 using WaNut.Core.Remote.Reach;
@@ -128,6 +129,7 @@ public sealed class ServerController(
                 server.Connect.OnFirewallAsked(change);
             }
 
+            InstallPackPlugin(server);
             await ServeMergedPackAsync(server);
             host.Start(server.Id, launch, server.Attach);
             _started.Remove(server);
@@ -260,7 +262,8 @@ public sealed class ServerController(
     /// With two or more resource packs the server offers one merged zip: serve it from this PC and point
     /// server.properties at the address friends reach this PC on. Nothing to do for one pack (Modrinth serves it).
     /// </summary>
-    private async Task ServeMergedPackAsync(ServerViewModel server)
+    /// <param name="checkLink">Whether to download the user's own link in the background and say in the console when it is stale.</param>
+    private async Task ServeMergedPackAsync(ServerViewModel server, bool checkLink = true)
     {
         await StopPackHostAsync(server);
         if (packs.GetMergedPackPath(server.InstanceDir) is not { } zip)
@@ -273,7 +276,10 @@ public sealed class ServerController(
             try
             {
                 PackLibrary.PointMergedPackAt(Path.Combine(server.InstanceDir, GameSettingsStore.PropertiesFileName), zip, custom, PackLibrary.IsResourcePackRequired(server.InstanceDir));
-                _ = CheckCustomPackUrlAsync(server);
+                if (checkLink)
+                {
+                    _ = CheckCustomPackUrlAsync(server);
+                }
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException)
             {
@@ -305,6 +311,83 @@ public sealed class ServerController(
             await StopPackHostAsync(server);
             server.ShowConsoleNote(string.Format(Text.Get("Server_PackHostFailed"), e.Message));
         }
+    }
+
+    /// <summary>
+    /// Puts WaNut's pack plugin in a Paper server's plugins folder before it starts, so a resource pack change reaches
+    /// players during this run (<see cref="SendResourcePackLiveAsync"/>). Other types read the pack only at start.
+    /// Never stops the start: without the plugin a pack change waits for the next start.
+    /// </summary>
+    private static void InstallPackPlugin(ServerViewModel server)
+    {
+        server.LivePacks = false;
+        if (!PackPlugin.Supports(server.Metadata.Type))
+        {
+            return;
+        }
+
+        try
+        {
+            server.LivePacks = PackPlugin.EnsureInstalled(server.InstanceDir);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            server.ShowConsoleNote(string.Format(Text.Get("Server_PackPluginFailed"), e.Message));
+        }
+    }
+
+    /// <summary>
+    /// Sends the resource pack the Packs tab now has to everyone on a running Paper server here, and to everyone who
+    /// joins until it stops: shares the merged zip again (or checks the user's own link holds it), then types the
+    /// plugin's command. server.properties already has the same pack for the next start.
+    /// </summary>
+    public async Task<LivePackOutcome> SendResourcePackLiveAsync(ServerViewModel server)
+    {
+        if (!server.LivePacks || server.Metadata.VpsId is not null || server.Process is not { IsRunning: true })
+        {
+            return LivePackOutcome.NotLive;
+        }
+
+        await ServeMergedPackAsync(server, checkLink: false);
+        var merged = packs.GetMergedPackPath(server.InstanceDir);
+        if (packs.GetResourcePack(server.InstanceDir) is not { } pack)
+        {
+            // A merged pack without an address means it could not be shared: the console says why.
+            return merged is not null ? LivePackOutcome.Failed
+                : await server.SendCommandAsync(LivePackCommand.Clear) ? LivePackOutcome.Cleared : LivePackOutcome.Failed;
+        }
+
+        if (merged is not null && packs.GetCustomPackUrl(server.InstanceDir) is not null)
+        {
+            try
+            {
+                if ((await packs.CheckCustomPackUrlAsync(server.InstanceDir)).Status != ResourcePackLinkStatus.Match)
+                {
+                    return LivePackOutcome.NeedsUpload;
+                }
+            }
+            catch (Exception e) when (e is InvalidOperationException or IOException or HttpRequestException)
+            {
+                return LivePackOutcome.NeedsUpload;
+            }
+        }
+
+        if (pack.Sha1 is null || !Uri.TryCreate(pack.Url, UriKind.Absolute, out var url))
+        {
+            return LivePackOutcome.Failed;
+        }
+
+        string command;
+        try
+        {
+            command = LivePackCommand.Set(url, pack.Sha1, pack.Required);
+        }
+        catch (ArgumentException)
+        {
+            return LivePackOutcome.Failed;
+        }
+
+        return await server.SendCommandAsync(command) ? LivePackOutcome.Sent : LivePackOutcome.Failed;
     }
 
     /// <summary>
