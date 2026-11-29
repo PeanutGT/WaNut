@@ -42,13 +42,53 @@ public sealed class PackLibrary(ModrinthClient modrinth, FileDownloader download
     /// <exception cref="InvalidDataException">level-name isn't a plain folder name.</exception>
     public static async Task PullAsync(IServerFileSystem files, string instanceDir, CancellationToken cancellationToken = default)
     {
-        await ServerFolderMirror.PullAsync(files, instanceDir, [GameSettingsStore.PropertiesFileName, RecordsFileName], cancellationToken).ConfigureAwait(false);
-        await ServerFolderMirror.PullAsync(files, instanceDir, PackPaths(instanceDir), cancellationToken).ConfigureAwait(false);
+        await ServerFolderMirror.PullAsync(files, instanceDir, [GameSettingsStore.PropertiesFileName, RecordsFileName], cancellationToken: cancellationToken).ConfigureAwait(false);
+
+        // The records now come from the VPS. A pack they list that only this PC still has (older WaNut never sent the
+        // resourcepacks folder up) stays here, and the next push sends it back.
+        await ServerFolderMirror.PullAsync(files, instanceDir, PackPaths(instanceDir), RecordedPackFiles(instanceDir), cancellationToken).ConfigureAwait(false);
     }
 
-    /// <summary>Sends the copies <see cref="PullAsync"/> made, as changed here, back to <paramref name="files"/>.</summary>
+    /// <summary>
+    /// Sends the copies <see cref="PullAsync"/> made, as changed here, back to <paramref name="files"/>. A pack the
+    /// records list that is missing here is left on the VPS.
+    /// </summary>
     public static Task PushAsync(IServerFileSystem files, string instanceDir, CancellationToken cancellationToken = default) =>
-        ServerFolderMirror.PushAsync(files, instanceDir, [GameSettingsStore.PropertiesFileName, RecordsFileName, .. PackPaths(instanceDir)], cancellationToken);
+        ServerFolderMirror.PushAsync(
+            files, instanceDir, [GameSettingsStore.PropertiesFileName, RecordsFileName, .. PackPaths(instanceDir)], RecordedPackFiles(instanceDir), cancellationToken);
+
+    /// <summary>
+    /// The pack files installed-packs.json in <paramref name="instanceDir"/> lists, relative to the server folder with
+    /// '/': every resource pack zip, and the merged zip when the list needs one.
+    /// </summary>
+    public static IReadOnlyList<string> RecordedPackFiles(string instanceDir) => RecordedPackFiles(ReadRecords(instanceDir));
+
+    /// <summary>
+    /// The same for the text of an installed-packs.json, so a sync can keep a listed pack the other copy lost instead
+    /// of deleting it. Nothing for text that isn't valid records.
+    /// </summary>
+    public static IReadOnlyList<string> RecordedPackFilesInJson(string recordsJson)
+    {
+        try
+        {
+            return RecordedPackFiles(JsonSerializer.Deserialize<PackRecords>(recordsJson, JsonOptions) ?? new PackRecords());
+        }
+        catch (JsonException)
+        {
+            return [];
+        }
+    }
+
+    private static List<string> RecordedPackFiles(PackRecords records)
+    {
+        var files = records.ResourcePacks.Where(p => IsSafeZipName(p.FileName)).Select(p => "resourcepacks/" + p.FileName).ToList();
+        if (NeedsMergedZip(records.ResourcePacks))
+        {
+            files.Add(MergedFileName);
+        }
+
+        return files;
+    }
 
     private static IReadOnlyList<string> PackPaths(string instanceDir) =>
         [MergedFileName, "resourcepacks", Path.GetRelativePath(instanceDir, DatapacksDir(instanceDir)).Replace(Path.DirectorySeparatorChar, '/')];
@@ -198,6 +238,27 @@ public sealed class PackLibrary(ModrinthClient modrinth, FileDownloader download
 
     /// <summary>The server's resource packs, highest priority first.</summary>
     public IReadOnlyList<ResourcePackEntry> ListResourcePacks(string instanceDir) => [.. ReadRecords(instanceDir).ResourcePacks];
+
+    /// <summary>The listed resource packs whose zip is not in the resourcepacks folder.</summary>
+    public IReadOnlyList<ResourcePackEntry> MissingResourcePacks(string instanceDir) =>
+        [.. ReadRecords(instanceDir).ResourcePacks.Where(p => !IsSafeZipName(p.FileName) || !File.Exists(Path.Combine(ResourcePacksDir(instanceDir), p.FileName)))];
+
+    /// <summary>
+    /// Takes the <see cref="MissingResourcePacks"/> out of the list and sets up server.properties and the merged zip for
+    /// the rest. Only call while the server is stopped.
+    /// </summary>
+    public ResourcePackChange RemoveMissingResourcePacks(string instanceDir)
+    {
+        var missing = MissingResourcePacks(instanceDir);
+        if (missing.Count == 0)
+        {
+            return new ResourcePackChange(false, []);
+        }
+
+        var records = ReadRecords(instanceDir);
+        records.ResourcePacks.RemoveAll(p => missing.Any(m => m.FileName == p.FileName));
+        return ApplyResourcePacks(instanceDir, records);
+    }
 
     /// <summary>
     /// Downloads the pack's best version and adds it at the bottom of the list (lowest priority). One pack is offered

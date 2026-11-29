@@ -17,5 +17,5 @@ public sealed class SyncRulesHotplugTests
     [Theory]
     [InlineData("resourcepack-merged.zip")]
     [InlineData("resourcepacks/a.zip")]
-    public void IsIgnored_ResourcePackFiles_True(string path) => Assert.True(SyncRules.IsIgnored(path));
+    public void IsIgnored_ResourcePackFiles_False(string path) => Assert.False(SyncRules.IsIgnored(path));
 }

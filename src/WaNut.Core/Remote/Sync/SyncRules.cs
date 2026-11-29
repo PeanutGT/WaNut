@@ -12,9 +12,9 @@ public static class SyncRules
     /// </summary>
     public static bool IsIgnored(string path)
     {
-        // The resource pack sources and the merged zip are served from the VPS's pack host, not from the server folder.
-        if (path == Instances.InstanceMetadata.FileName || IsUnder(path, Backups.BackupStore.FolderName)
-            || path == Packs.PackLibrary.MergedFileName || IsUnder(path, "resourcepacks"))
+        // The resource packs and the merged zip sync like any other file: installed-packs.json lists them, and since
+        // the Packs tab can change them on the VPS copy, that copy may hold the only ones.
+        if (path == Instances.InstanceMetadata.FileName || IsUnder(path, Backups.BackupStore.FolderName))
         {
             return true;
         }

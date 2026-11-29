@@ -15,10 +15,16 @@ public static class FolderSync
     /// <summary>Files copied, deleted or folders made at the same time. OpenSSH serves them all on one SFTP channel.</summary>
     public const int MaxParallel = 8;
 
-    public static SyncPlan Plan(IReadOnlyList<SyncEntry> source, IReadOnlyList<SyncEntry> target, SyncDirection direction)
+    /// <param name="keep">
+    /// Paths never deleted on the target even when the source lacks them, nor the folders they are in: the pack files
+    /// the source's installed-packs.json lists (see <see cref="RecordedPackFilesAsync"/>).
+    /// </param>
+    public static SyncPlan Plan(IReadOnlyList<SyncEntry> source, IReadOnlyList<SyncEntry> target, SyncDirection direction, IReadOnlyCollection<string>? keep = null)
     {
+        keep ??= [];
         bool Takes(SyncEntry e) => !SyncRules.IsIgnored(e.Path) && !(direction == SyncDirection.Upload && SyncRules.IsKept(e.Path));
-        bool MayDelete(SyncEntry e) => !SyncRules.IsIgnored(e.Path) && !SyncRules.IsKept(e.Path);
+        bool MayDelete(SyncEntry e) =>
+            !SyncRules.IsIgnored(e.Path) && !SyncRules.IsKept(e.Path) && !keep.Any(k => k == e.Path || (e.IsDirectory && IsInside(k, e.Path)));
 
         var wanted = source.Where(Takes).ToDictionary(e => e.Path, StringComparer.Ordinal);
         var existing = target.ToDictionary(e => e.Path, StringComparer.Ordinal);
@@ -88,7 +94,10 @@ public static class FolderSync
             throw new VpsFolderMissingException();
         }
 
-        var plan = Plan(sourceEntries, await target.ListAsync(cancellationToken).ConfigureAwait(false), direction);
+        // A pack the source's records list but whose file the source lost stays on the target, so the list and the
+        // files never drift further apart; the next sync the other way sends it back.
+        var keep = await RecordedPackFilesAsync(source, sourceEntries, cancellationToken).ConfigureAwait(false);
+        var plan = Plan(sourceEntries, await target.ListAsync(cancellationToken).ConfigureAwait(false), direction, keep);
 
         // Every SFTP call waits a full round trip to the VPS, so one call at a time spends most of the sync waiting;
         // several in flight keep the line busy.
@@ -133,7 +142,7 @@ public static class FolderSync
             catch (BulkTransferException)
             {
                 // Whatever arrived is whole; plan again and copy what is still different the slower way.
-                var again = Plan(sourceEntries, await target.ListAsync(cancellationToken).ConfigureAwait(false), direction);
+                var again = Plan(sourceEntries, await target.ListAsync(cancellationToken).ConfigureAwait(false), direction, keep);
                 copyFiles = again.CopyFiles;
                 total = done + again.CopyBytes;
             }
@@ -171,6 +180,19 @@ public static class FolderSync
 
         progress?.Report(new DownloadProgress(total, total));
         return new SyncResult(plan.CopyFiles.Count, plan.DeleteFiles.Count + plan.DeleteDirectories.Count, total);
+    }
+
+    /// <summary>The pack files the source's installed-packs.json lists, or none when it has no such file.</summary>
+    public static async Task<IReadOnlyList<string>> RecordedPackFilesAsync(ISyncTree source, IReadOnlyList<SyncEntry> sourceEntries, CancellationToken cancellationToken = default)
+    {
+        if (!sourceEntries.Any(e => !e.IsDirectory && e.Path == Packs.PackLibrary.RecordsFileName))
+        {
+            return [];
+        }
+
+        await using var stream = await source.OpenReadAsync(Packs.PackLibrary.RecordsFileName, cancellationToken).ConfigureAwait(false);
+        using var reader = new StreamReader(stream);
+        return Packs.PackLibrary.RecordedPackFilesInJson(await reader.ReadToEndAsync(cancellationToken).ConfigureAwait(false));
     }
 
     /// <summary>Every server folder WaNut uploads, and every server that has run, has a server.properties file.</summary>

@@ -101,6 +101,40 @@ public sealed class SftpFolderSyncTests : IDisposable
     }
 
     [Fact]
+    public async Task ArchiveDownload_BringsTheResourcePacksTheVpsHas()
+    {
+        using var sftp = Connect();
+        using var ssh = ConnectSsh();
+        var root = $"wanut-test/{Guid.NewGuid():N}";
+        var remote = new SftpSyncTree(sftp, root, ssh);
+        var local = new LocalSyncTree(Path.Combine(_dir.Path, "pc"));
+        foreach (var folder in new[] { "wanut-test", root, $"{root}/resourcepacks" })
+        {
+            if (!sftp.Exists(folder))
+            {
+                sftp.CreateDirectory(folder);
+            }
+        }
+
+        sftp.WriteAllText($"{root}/server.properties", "level-name=world");
+        sftp.WriteAllText($"{root}/installed-packs.json", "{\"ResourcePacks\":[{\"FileName\":\"a.zip\",\"ProjectId\":\"a\",\"Title\":\"a\",\"Url\":\"https://x/a.zip\",\"Sha1\":\"0\"}]}");
+        sftp.WriteAllText($"{root}/resourcepacks/a.zip", "pack");
+        sftp.WriteAllText($"{root}/resourcepack-merged.zip", "merged");
+
+        try
+        {
+            await FolderSync.RunAsync(remote, local, SyncDirection.Download, null, default, new SshDownloadCopy(ssh, root, local));
+
+            Assert.Equal("pack", File.ReadAllText(Path.Combine(local.Root, "resourcepacks", "a.zip")));
+            Assert.Equal("merged", File.ReadAllText(Path.Combine(local.Root, "resourcepack-merged.zip")));
+        }
+        finally
+        {
+            DeleteRecursive(sftp, root);
+        }
+    }
+
+    [Fact]
     public async Task SettingsSync_PullsAndPushesOnlyTheSettingsFile()
     {
         using var sftp = Connect();
