@@ -237,10 +237,6 @@
             </StackPanel>
           </DockPanel>
           <StackPanel x:Name="StartStopPanel" Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
-            <!-- The peanut acts out the status: asleep, starting, cheering, saving. -->
-            <controls:PixelScene Scene="{Binding StatusScene}" Width="96" Height="96" Margin="0,0,6,0"
-                                 behaviors:Bounce.When="{Binding IsOnline}" />
-
             <!-- Status pill -->
             <!-- The busy and online colors are layers that fade in over the stopped look; the text color switches with them. -->
             <Grid Margin="0,0,12,0" VerticalAlignment="Center">
@@ -257,43 +253,7 @@
                   </Style.Triggers>
                 </Style>
               </Grid.Style>
-              <Border CornerRadius="11" BorderThickness="1"
-                      Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrush}" />
-              <Border CornerRadius="11" BorderThickness="1" Opacity="0"
-                      Background="{DynamicResource WarningBrush}" BorderBrush="{DynamicResource WarningBorderBrush}">
-                <Border.Style>
-                  <Style TargetType="Border">
-                    <Style.Triggers>
-                      <DataTrigger Binding="{Binding IsBusy}" Value="True">
-                        <DataTrigger.EnterActions>
-                          <BeginStoryboard Storyboard="{StaticResource FadeIn}" />
-                        </DataTrigger.EnterActions>
-                        <DataTrigger.ExitActions>
-                          <BeginStoryboard Storyboard="{StaticResource FadeOut}" />
-                        </DataTrigger.ExitActions>
-                      </DataTrigger>
-                    </Style.Triggers>
-                  </Style>
-                </Border.Style>
-              </Border>
-              <Border CornerRadius="11" BorderThickness="1" Opacity="0"
-                      Background="{DynamicResource OnlineBadgeBrush}" BorderBrush="{DynamicResource OnlineBadgeBrush}">
-                <Border.Style>
-                  <Style TargetType="Border">
-                    <Style.Triggers>
-                      <DataTrigger Binding="{Binding IsOnline}" Value="True">
-                        <DataTrigger.EnterActions>
-                          <BeginStoryboard Storyboard="{StaticResource FadeIn}" />
-                        </DataTrigger.EnterActions>
-                        <DataTrigger.ExitActions>
-                          <BeginStoryboard Storyboard="{StaticResource FadeOut}" />
-                        </DataTrigger.ExitActions>
-                      </DataTrigger>
-                    </Style.Triggers>
-                  </Style>
-                </Border.Style>
-              </Border>
-              <StackPanel Orientation="Horizontal" Margin="12,3">
+              <StackPanel Orientation="Horizontal" Margin="0,3">
                 <Ellipse Style="{StaticResource StatusDot}" Margin="0,0,6,0" />
                 <TextBlock Text="{Binding StatusText}" FontWeight="SemiBold"
                            AutomationProperties.LiveSetting="Polite" />
@@ -348,7 +308,11 @@
         <Border DockPanel.Dock="Top" Margin="0,0,0,18" Style="{StaticResource NoticeBanner}" Padding="18,12"
                 TextElement.Foreground="{DynamicResource TextBrush}"
                 Visibility="{Binding Steps.IsShown, Converter={StaticResource BoolToVisibility}}">
-          <views:StepsBar DataContext="{Binding Steps}" />
+          <DockPanel>
+            <controls:PixelScene DockPanel.Dock="Left" Scene="{Binding StatusScene}" Width="96" Height="96" Margin="0,0,18,0"
+                                 VerticalAlignment="Center" />
+            <views:StepsBar DataContext="{Binding Steps}" VerticalAlignment="Center" />
+          </DockPanel>
         </Border>
 
         <!-- After a crash or failed start: the cause in plain words and, when WaNut can, a button that fixes it. -->

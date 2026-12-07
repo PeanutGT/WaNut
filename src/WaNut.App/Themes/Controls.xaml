@@ -164,7 +164,7 @@
     <Setter Property="behaviors:Reveal.IsEnabled" Value="True" />
     <Setter Property="Background" Value="{DynamicResource ErrorBrush}" />
     <Setter Property="BorderBrush" Value="{DynamicResource ErrorBorderBrush}" />
-    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="BorderThickness" Value="0" />
     <Setter Property="CornerRadius" Value="{StaticResource ControlRadius}" />
     <Setter Property="Padding" Value="12,6" />
     <Setter Property="TextElement.Foreground" Value="{DynamicResource ErrorTextBrush}" />
