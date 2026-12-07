@@ -51,7 +51,7 @@
 
   <Grid>
     <Grid.ColumnDefinitions>
-      <ColumnDefinition Width="230" />
+      <ColumnDefinition x:Name="SidebarColumn" Width="230" />
       <ColumnDefinition Width="*" />
     </Grid.ColumnDefinitions>
 
@@ -61,22 +61,68 @@
             BorderBrush="{DynamicResource BorderBrush}"
             BorderThickness="0,0,1,0">
       <DockPanel Margin="12,18,12,12">
-        <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="6,0,0,18">
+        <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,18">
           <Image Style="{StaticResource Peanut}" Width="48" Height="48" />
-          <TextBlock Text="{res:Text App_Title}" FontSize="{StaticResource FontTitle}" FontFamily="{StaticResource HeadingFont}" FontWeight="Bold"
-                     VerticalAlignment="Center" Margin="12,0,0,0" />
+          <TextBlock x:Name="SidebarTitle" Text="{res:Text App_Title}" FontSize="{StaticResource FontTitle}" FontFamily="{StaticResource HeadingFont}" FontWeight="Bold"
+                     VerticalAlignment="Center" Margin="12,0,0,0">
+            <TextBlock.Style>
+              <Style TargetType="TextBlock">
+                <Style.Triggers>
+                  <DataTrigger Binding="{Binding SidebarCollapsed, RelativeSource={RelativeSource AncestorType=Window}}" Value="True">
+                    <Setter Property="Visibility" Value="Collapsed" />
+                  </DataTrigger>
+                </Style.Triggers>
+              </Style>
+            </TextBlock.Style>
+          </TextBlock>
         </StackPanel>
 
+        <Button x:Name="SidebarToggle" DockPanel.Dock="Bottom" Content="«" Click="OnSidebarToggle"
+                HorizontalAlignment="Stretch" Margin="0,6,0,0"
+                ToolTip="{res:Text Main_CollapseSidebar}" AutomationProperties.Name="{res:Text Main_CollapseSidebar}" />
+
         <TextBlock DockPanel.Dock="Top" Text="{res:Text Main_MyServers}"
-                   Style="{StaticResource SectionCaption}" Margin="6,0,0,6" />
+                   Margin="6,0,0,6">
+          <TextBlock.Style>
+            <Style TargetType="TextBlock" BasedOn="{StaticResource SectionCaption}">
+              <Style.Triggers>
+                <DataTrigger Binding="{Binding SidebarCollapsed, RelativeSource={RelativeSource AncestorType=Window}}" Value="True">
+                  <Setter Property="Visibility" Value="Collapsed" />
+                </DataTrigger>
+              </Style.Triggers>
+            </Style>
+          </TextBlock.Style>
+        </TextBlock>
 
         <Button x:Name="AppSettingsButton" DockPanel.Dock="Bottom" Content="{res:Text AppSettings_Title}"
                 Command="{Binding OpenAppSettingsCommand}"
-                HorizontalAlignment="Stretch" Margin="0,6,0,0" />
+                ToolTip="{res:Text AppSettings_Title}" AutomationProperties.Name="{res:Text AppSettings_Title}"
+                HorizontalAlignment="Stretch" Margin="0,6,0,0">
+          <Button.Style>
+            <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+              <Style.Triggers>
+                <DataTrigger Binding="{Binding SidebarCollapsed, RelativeSource={RelativeSource AncestorType=Window}}" Value="True">
+                  <Setter Property="Content" Value="⚙" />
+                </DataTrigger>
+              </Style.Triggers>
+            </Style>
+          </Button.Style>
+        </Button>
 
         <!-- A new WaNut version: the peanut brings the news. -->
-        <Border DockPanel.Dock="Bottom" DataContext="{Binding Updates}" Style="{StaticResource NoticeBanner}" Margin="0,12,0,0"
-                Visibility="{Binding ShowCard, Converter={StaticResource BoolToVisibility}}">
+        <Border DockPanel.Dock="Bottom" DataContext="{Binding Updates}" Margin="0,12,0,0">
+          <Border.Style>
+            <Style TargetType="Border" BasedOn="{StaticResource NoticeBanner}">
+              <Style.Triggers>
+                <DataTrigger Binding="{Binding ShowCard}" Value="False">
+                  <Setter Property="Visibility" Value="Collapsed" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding SidebarCollapsed, RelativeSource={RelativeSource AncestorType=Window}}" Value="True">
+                  <Setter Property="Visibility" Value="Collapsed" />
+                </DataTrigger>
+              </Style.Triggers>
+            </Style>
+          </Border.Style>
           <StackPanel>
             <StackPanel Orientation="Horizontal">
               <TextBlock Text="{Binding CardText}" TextWrapping="Wrap" MaxWidth="150" FontWeight="SemiBold"
@@ -108,10 +154,20 @@
           <Button x:Name="SidebarCreateButton" Command="{Binding CreateServerCommand}"
                   Style="{StaticResource DashedButton}"
                   AutomationProperties.Name="{res:Text Main_CreateServer}">
-            <TextBlock>
-              <Run Text="+" />
-              <Run Text="{res:Text Main_CreateServer}" />
-            </TextBlock>
+            <StackPanel Orientation="Horizontal">
+              <TextBlock Text="+" />
+              <TextBlock Text="{res:Text Main_CreateServer}" Margin="3,0,0,0">
+                <TextBlock.Style>
+                  <Style TargetType="TextBlock">
+                    <Style.Triggers>
+                      <DataTrigger Binding="{Binding SidebarCollapsed, RelativeSource={RelativeSource AncestorType=Window}}" Value="True">
+                        <Setter Property="Visibility" Value="Collapsed" />
+                      </DataTrigger>
+                    </Style.Triggers>
+                  </Style>
+                </TextBlock.Style>
+              </TextBlock>
+            </StackPanel>
           </Button>
         </Border>
 
@@ -136,7 +192,32 @@
                 <DockPanel Grid.Column="1">
                   <Image DockPanel.Dock="Left" Source="{Binding Icon}" Width="28" Height="28" Margin="0,0,6,0" VerticalAlignment="Center"
                          Visibility="{Binding HasIcon, Converter={StaticResource BoolToVisibility}}" />
+                  <TextBlock DockPanel.Dock="Left" Text="{Binding Initial}" FontWeight="Bold" FontSize="{StaticResource FontSubheading}"
+                             VerticalAlignment="Center" Visibility="Collapsed">
+                    <TextBlock.Style>
+                      <Style TargetType="TextBlock">
+                        <Style.Triggers>
+                          <MultiDataTrigger>
+                            <MultiDataTrigger.Conditions>
+                              <Condition Binding="{Binding SidebarCollapsed, RelativeSource={RelativeSource AncestorType=Window}}" Value="True" />
+                              <Condition Binding="{Binding HasIcon}" Value="False" />
+                            </MultiDataTrigger.Conditions>
+                            <Setter Property="Visibility" Value="Visible" />
+                          </MultiDataTrigger>
+                        </Style.Triggers>
+                      </Style>
+                    </TextBlock.Style>
+                  </TextBlock>
                   <StackPanel>
+                    <StackPanel.Style>
+                      <Style TargetType="StackPanel">
+                        <Style.Triggers>
+                          <DataTrigger Binding="{Binding SidebarCollapsed, RelativeSource={RelativeSource AncestorType=Window}}" Value="True">
+                            <Setter Property="Visibility" Value="Collapsed" />
+                          </DataTrigger>
+                        </Style.Triggers>
+                      </Style>
+                    </StackPanel.Style>
                     <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
                     <TextBlock Style="{StaticResource MutedText}" FontSize="{StaticResource FontSmall}">
                       <Run Text="{Binding Metadata.Type, Mode=OneWay}" />
@@ -358,7 +439,7 @@
           </Grid>
         </Border>
 
-        <TabControl x:Name="ServerTabs" SelectionChanged="OnServerTabChanged">
+        <TabControl x:Name="ServerTabs" Style="{StaticResource SideTabs}" SelectionChanged="OnServerTabChanged">
           <TabItem Header="{res:Text Server_TabConsole}">
             <DockPanel>
               <!-- Command box -->

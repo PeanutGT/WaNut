@@ -18,6 +18,9 @@
   <data name="Main_CreateServer" xml:space="preserve">
     <value>Create server</value>
   </data>
+  <data name="Main_CollapseSidebar" xml:space="preserve">
+    <value>Collapse or expand the server list</value>
+  </data>
   <data name="Main_MyServers" xml:space="preserve">
     <value>My servers</value>
   </data>

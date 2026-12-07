@@ -18,6 +18,9 @@
   <data name="Main_CreateServer" xml:space="preserve">
     <value>建立伺服器</value>
   </data>
+  <data name="Main_CollapseSidebar" xml:space="preserve">
+    <value>收合或展開伺服器清單</value>
+  </data>
   <data name="Main_MyServers" xml:space="preserve">
     <value>我的伺服器</value>
   </data>
