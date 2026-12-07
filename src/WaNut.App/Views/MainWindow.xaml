@@ -187,11 +187,37 @@
                   <ColumnDefinition Width="Auto" />
                   <ColumnDefinition Width="*" />
                 </Grid.ColumnDefinitions>
-                <Ellipse Style="{StaticResource StatusDot}" Margin="0,0,12,0" />
+                <Ellipse Margin="0,0,12,0">
+                  <Ellipse.Style>
+                    <Style TargetType="Ellipse" BasedOn="{StaticResource StatusDot}">
+                      <Style.Triggers>
+                        <DataTrigger Binding="{Binding SidebarCollapsed, RelativeSource={RelativeSource AncestorType=Window}}" Value="True">
+                          <Setter Property="Visibility" Value="Collapsed" />
+                        </DataTrigger>
+                      </Style.Triggers>
+                    </Style>
+                  </Ellipse.Style>
+                </Ellipse>
                 <!-- TextTrimming needs a width limit, so the icon docks left instead of using a horizontal StackPanel. -->
                 <DockPanel Grid.Column="1">
-                  <Image DockPanel.Dock="Left" Source="{Binding Icon}" Width="28" Height="28" Margin="0,0,6,0" VerticalAlignment="Center"
-                         Visibility="{Binding HasIcon, Converter={StaticResource BoolToVisibility}}" />
+                  <!-- Folded list: the icon grows and the status dot moves onto its corner. -->
+                  <Image DockPanel.Dock="Left" Source="{Binding Icon}" VerticalAlignment="Center"
+                         Visibility="{Binding HasIcon, Converter={StaticResource BoolToVisibility}}">
+                    <Image.Style>
+                      <Style TargetType="Image">
+                        <Setter Property="Width" Value="28" />
+                        <Setter Property="Height" Value="28" />
+                        <Setter Property="Margin" Value="0,0,6,0" />
+                        <Style.Triggers>
+                          <DataTrigger Binding="{Binding SidebarCollapsed, RelativeSource={RelativeSource AncestorType=Window}}" Value="True">
+                            <Setter Property="Width" Value="36" />
+                            <Setter Property="Height" Value="36" />
+                            <Setter Property="Margin" Value="0" />
+                          </DataTrigger>
+                        </Style.Triggers>
+                      </Style>
+                    </Image.Style>
+                  </Image>
                   <TextBlock DockPanel.Dock="Left" Text="{Binding Initial}" FontWeight="Bold" FontSize="{StaticResource FontSubheading}"
                              VerticalAlignment="Center" Visibility="Collapsed">
                     <TextBlock.Style>
@@ -226,6 +252,17 @@
                     </TextBlock>
                   </StackPanel>
                 </DockPanel>
+                <Ellipse Grid.Column="1" Margin="24,0,0,0" HorizontalAlignment="Left" VerticalAlignment="Bottom" Visibility="Collapsed">
+                  <Ellipse.Style>
+                    <Style TargetType="Ellipse" BasedOn="{StaticResource StatusDot}">
+                      <Style.Triggers>
+                        <DataTrigger Binding="{Binding SidebarCollapsed, RelativeSource={RelativeSource AncestorType=Window}}" Value="True">
+                          <Setter Property="Visibility" Value="Visible" />
+                        </DataTrigger>
+                      </Style.Triggers>
+                    </Style>
+                  </Ellipse.Style>
+                </Ellipse>
               </Grid>
             </DataTemplate>
           </ListBox.ItemTemplate>
