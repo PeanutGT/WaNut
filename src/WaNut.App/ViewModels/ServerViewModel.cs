@@ -185,6 +185,37 @@ public sealed partial class ServerViewModel : ObservableObject
 
     public ObservableCollection<ConsoleLine> ConsoleLines { get; } = [];
 
+    private System.ComponentModel.ICollectionView? _consoleView;
+
+    /// <summary>The console lines that match the search box and the level picker; the list shows this, not the raw lines.</summary>
+    public System.ComponentModel.ICollectionView ConsoleView => _consoleView ??= CreateConsoleView();
+
+    /// <summary>Text a console line must contain (case-insensitive); empty shows everything.</summary>
+    [ObservableProperty]
+    private string _consoleFilterText = "";
+
+    /// <summary>0 all lines, 1 warnings and errors, 2 errors only.</summary>
+    [ObservableProperty]
+    private int _consoleLevelIndex;
+
+    partial void OnConsoleFilterTextChanged(string value) => _consoleView?.Refresh();
+
+    partial void OnConsoleLevelIndexChanged(int value) => _consoleView?.Refresh();
+
+    private System.ComponentModel.ICollectionView CreateConsoleView()
+    {
+        var view = System.Windows.Data.CollectionViewSource.GetDefaultView(ConsoleLines);
+        view.Filter = item => item is ConsoleLine line && MatchesConsoleFilter(line);
+        return view;
+    }
+
+    internal bool MatchesConsoleFilter(ConsoleLine line)
+    {
+        var minimum = ConsoleLevelIndex switch { 1 => LogLineLevel.Warning, 2 => LogLineLevel.Error, _ => LogLineLevel.Info };
+        return line.Level >= minimum
+            && (ConsoleFilterText.Length == 0 || line.Text.Contains(ConsoleFilterText, StringComparison.OrdinalIgnoreCase));
+    }
+
     public ObservableCollection<string> Players { get; } = [];
 
     [ObservableProperty]

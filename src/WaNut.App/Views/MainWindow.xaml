@@ -480,9 +480,26 @@
                 </Button>
               </Grid>
 
+              <!-- Search and level: narrows the lines shown, never the server's log. -->
+              <Grid DockPanel.Dock="Top" Margin="0,0,0,12">
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="*" />
+                  <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <TextBox Text="{Binding ConsoleFilterText, UpdateSourceTrigger=PropertyChanged}"
+                         Tag="{res:Text Server_ConsoleSearch}"
+                         AutomationProperties.Name="{res:Text Server_ConsoleSearch}" />
+                <ComboBox Grid.Column="1" Margin="6,0,0,0" MinWidth="150" SelectedIndex="{Binding ConsoleLevelIndex}"
+                          AutomationProperties.Name="{res:Text Server_ConsoleSearch}">
+                  <ComboBoxItem Content="{res:Text Server_ConsoleLevelAll}" />
+                  <ComboBoxItem Content="{res:Text Server_ConsoleLevelWarnings}" />
+                  <ComboBoxItem Content="{res:Text Server_ConsoleLevelErrors}" />
+                </ComboBox>
+              </Grid>
+
               <!-- Live console: plain lines, warnings and errors colored. -->
               <Border Background="{DynamicResource ConsoleBrush}" CornerRadius="6" Padding="12,12,3,12">
-                <ListBox ItemsSource="{Binding ConsoleLines}"
+                <ListBox ItemsSource="{Binding ConsoleView}"
                          behaviors:AutoScroll.IsEnabled="True"
                          ItemContainerStyle="{StaticResource ConsoleLine}"
                          Foreground="{DynamicResource ConsoleTextBrush}"
