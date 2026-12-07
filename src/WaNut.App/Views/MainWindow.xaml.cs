@@ -11,6 +11,17 @@ namespace WaNut.App.Views;
 
 public partial class MainWindow : Window
 {
+    /// <summary>True while the server list is folded to a narrow strip of status dots and initials.</summary>
+    public static readonly DependencyProperty SidebarCollapsedProperty = DependencyProperty.Register(
+        nameof(SidebarCollapsed), typeof(bool), typeof(MainWindow),
+        new PropertyMetadata(false, (d, e) => ((MainWindow)d).SidebarColumn.Width = new GridLength((bool)e.NewValue ? 72 : 230)));
+
+    public bool SidebarCollapsed
+    {
+        get => (bool)GetValue(SidebarCollapsedProperty);
+        set => SetValue(SidebarCollapsedProperty, value);
+    }
+
     private readonly MainViewModel _viewModel;
     private readonly TrayIcon _tray;
     private readonly CrashGuard _crashGuard;
@@ -50,6 +61,12 @@ public partial class MainWindow : Window
     }
 
     /// <summary>Leaving the Packs tab with an unsaved resource pack list asks first; "no" keeps the tab.</summary>
+    private void OnSidebarToggle(object sender, RoutedEventArgs e)
+    {
+        SidebarCollapsed = !SidebarCollapsed;
+        SidebarToggle.Content = SidebarCollapsed ? "»" : "«";
+    }
+
     private void OnServerTabChanged(object sender, SelectionChangedEventArgs e)
     {
         if (!ReferenceEquals(e.OriginalSource, ServerTabs) || _revertingTab)

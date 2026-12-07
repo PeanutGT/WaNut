@@ -176,6 +176,9 @@ public sealed partial class ServerViewModel : ObservableObject
 
     public bool HasIcon => Icon is not null;
 
+    /// <summary>First letter of the name, shown in the collapsed server list.</summary>
+    public string Initial => string.IsNullOrEmpty(Name) ? "?" : Name[..1].ToUpperInvariant();
+
     partial void OnIconChanged(System.Windows.Media.ImageSource? value) => OnPropertyChanged(nameof(HasIcon));
 
     internal void ReloadIcon() => Icon = ServerIconMaker.Load(InstanceDir);

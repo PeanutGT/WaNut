@@ -653,6 +653,61 @@
     </Setter>
   </Style>
 
+  <!-- Vertical tabs down the left of a page: the selected one has a flat tone and a green bar on its left edge. -->
+  <Style x:Key="SideTabs" TargetType="TabControl">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="Padding" Value="0" />
+    <Setter Property="ItemContainerStyle" Value="{DynamicResource SideTabItem}" />
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="TabControl">
+          <DockPanel KeyboardNavigation.TabNavigation="Local">
+            <ScrollViewer DockPanel.Dock="Left" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
+                          Width="150" Margin="0,0,18,0" Focusable="False">
+              <StackPanel IsItemsHost="True" />
+            </ScrollViewer>
+            <ContentPresenter x:Name="PART_SelectedContentHost" ContentSource="SelectedContent"
+                              behaviors:ContentTransition.Trigger="{Binding SelectedIndex, RelativeSource={RelativeSource TemplatedParent}}" />
+          </DockPanel>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+  </Style>
+
+  <Style x:Key="SideTabItem" TargetType="TabItem">
+    <Setter Property="Foreground" Value="{DynamicResource MutedTextBrush}" />
+    <Setter Property="Cursor" Value="Hand" />
+    <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}" />
+    <Setter Property="Margin" Value="0,0,0,3" />
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="TabItem">
+          <Grid>
+            <Border x:Name="Header" Background="Transparent" CornerRadius="{StaticResource ControlRadius}" Padding="12,6"
+                    TextElement.FontSize="{StaticResource FontSubheading}">
+              <ContentPresenter ContentSource="Header" RecognizesAccessKey="True" />
+            </Border>
+            <Border x:Name="Bar" Width="3" Height="18" HorizontalAlignment="Left" VerticalAlignment="Center"
+                    Background="{DynamicResource AccentBrush}" Visibility="Collapsed" />
+          </Grid>
+          <ControlTemplate.Triggers>
+            <Trigger Property="IsMouseOver" Value="True">
+              <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+              <Setter TargetName="Header" Property="Background" Value="{DynamicResource HoverBrush}" />
+            </Trigger>
+            <Trigger Property="IsSelected" Value="True">
+              <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+              <Setter TargetName="Header" Property="Background" Value="{DynamicResource SurfaceBrush}" />
+              <Setter TargetName="Header" Property="TextElement.FontWeight" Value="SemiBold" />
+              <Setter TargetName="Bar" Property="Visibility" Value="Visible" />
+            </Trigger>
+          </ControlTemplate.Triggers>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+  </Style>
+
   <!-- Check box -->
   <Style TargetType="CheckBox">
     <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
