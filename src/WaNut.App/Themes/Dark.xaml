@@ -5,6 +5,7 @@
   <Color x:Key="CaptionTextColor">#EDE6DA</Color>
   <SolidColorBrush x:Key="WindowBrush" Color="#1F1B16" />
   <SolidColorBrush x:Key="SidebarBrush" Color="#27221C" />
+  <SolidColorBrush x:Key="SurfaceBrush" Color="#2A251F" />
   <SolidColorBrush x:Key="CardBrush" Color="#2E2821" />
   <SolidColorBrush x:Key="BorderBrush" Color="#3D352B" />
   <SolidColorBrush x:Key="TextBrush" Color="#EDE6DA" />

@@ -178,24 +178,24 @@
 
   <!-- Neutral note, e.g. "Stop the server to change these settings." -->
   <Style x:Key="NoticeBanner" TargetType="Border" BasedOn="{StaticResource ErrorBanner}">
-    <Setter Property="Background" Value="{DynamicResource CardBrush}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}" />
+    <Setter Property="Background" Value="{DynamicResource SurfaceBrush}" />
+    <Setter Property="BorderThickness" Value="0" />
     <Setter Property="TextElement.Foreground" Value="{DynamicResource MutedTextBrush}" />
   </Style>
 
-  <!-- Buttons: secondary by default (card + border), PrimaryButton for the one green action. -->
+  <!-- Buttons: secondary by default (flat tone, no border or edge), PrimaryButton for the one green action with the hard edge. -->
   <Style TargetType="Button">
-    <Setter Property="Background" Value="{DynamicResource CardBrush}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}" />
+    <Setter Property="Background" Value="{DynamicResource SurfaceBrush}" />
+    <Setter Property="BorderBrush" Value="Transparent" />
     <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
-    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="BorderThickness" Value="0" />
     <Setter Property="Padding" Value="12,6" />
     <Setter Property="Cursor" Value="Hand" />
     <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}" />
     <Setter Property="HorizontalContentAlignment" Value="Center" />
     <Setter Property="VerticalContentAlignment" Value="Center" />
     <Setter Property="behaviors:Surface.HoverBrush" Value="{DynamicResource HoverBrush}" />
-    <Setter Property="behaviors:Surface.EdgeBrush" Value="{DynamicResource ButtonEdgeBrush}" />
+    <Setter Property="behaviors:Surface.EdgeBrush" Value="Transparent" />
     <Setter Property="Template">
       <Setter.Value>
         <ControlTemplate TargetType="Button">
@@ -248,6 +248,7 @@
   <Style x:Key="PrimaryButton" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
     <Setter Property="Background" Value="{DynamicResource PrimaryButtonBrush}" />
     <Setter Property="BorderBrush" Value="{DynamicResource PrimaryButtonBorderBrush}" />
+    <Setter Property="BorderThickness" Value="1" />
     <Setter Property="Foreground" Value="{DynamicResource PrimaryButtonTextBrush}" />
     <Setter Property="FontWeight" Value="SemiBold" />
     <Setter Property="behaviors:Surface.HoverBrush" Value="{DynamicResource PrimaryButtonHoverBrush}" />
