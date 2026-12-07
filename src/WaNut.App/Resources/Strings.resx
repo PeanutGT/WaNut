@@ -120,6 +120,18 @@
   <data name="Server_CommandHelp" xml:space="preserve">
     <value>Type a server command without the slash, for example: say Hello, op Steve, time set day</value>
   </data>
+  <data name="Server_ConsoleSearch" xml:space="preserve">
+    <value>Search the console</value>
+  </data>
+  <data name="Server_ConsoleLevelAll" xml:space="preserve">
+    <value>All lines</value>
+  </data>
+  <data name="Server_ConsoleLevelWarnings" xml:space="preserve">
+    <value>Warnings and errors</value>
+  </data>
+  <data name="Server_ConsoleLevelErrors" xml:space="preserve">
+    <value>Errors only</value>
+  </data>
   <data name="Server_CommandPlaceholder" xml:space="preserve">
     <value>Type a command, e.g. time set day</value>
   </data>
