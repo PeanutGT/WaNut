@@ -64,6 +64,7 @@ public sealed class FileOrganizerTests : IDisposable
             ["crash-reports/crash-2026-10-01.txt", "logs/2026-11-01-1.log.gz"],
             plan.Items.Where(i => i.Reason == CleanupReason.OldLog).Select(i => i.Path).Order());
         Assert.All(plan.Items, i => Assert.True(i.CheckedByDefault));
+        Assert.All(plan.Items, i => Assert.True(i.SafeWhileRunning));
     }
 
     [Fact]
@@ -79,6 +80,7 @@ public sealed class FileOrganizerTests : IDisposable
         var mods = plan.Items.Where(i => i.Reason == CleanupReason.DisabledMod).ToList();
         Assert.Equal(["mods-disabled/c.jar", "mods/a.jar.disabled", "mods/b.jar.old"], mods.Select(i => i.Path).Order(StringComparer.Ordinal));
         Assert.All(mods, i => Assert.False(i.CheckedByDefault));
+        Assert.All(mods, i => Assert.False(i.SafeWhileRunning));
     }
 
     [Fact]
@@ -121,6 +123,7 @@ public sealed class FileOrganizerTests : IDisposable
         Assert.Equal(500, copy.SizeBytes);
         Assert.True(copy.Risky);
         Assert.False(copy.CheckedByDefault);
+        Assert.False(copy.SafeWhileRunning);
         Assert.True(plan.HasRisk);
         Assert.False(Assert.Single(plan.Items, i => i.Path == "old_world").Risky);
     }

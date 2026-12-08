@@ -118,8 +118,13 @@ public sealed partial class ServerFilesViewModel : ObservableObject
 
     public bool ShowCleanupEmpty => !IsCleaning && CleanupItems.Count == 0;
 
-    /// <summary>Deleting needs the same as editing: the server stopped and its newest files on the VPS.</summary>
-    public bool ShowCleanupLocked => !CanEditNow;
+    /// <summary>Cleaning needs the newest files on the VPS and nothing being prepared; while the server runs only safe items are offered.</summary>
+    public bool ShowCleanupLocked => !CanCleanNow;
+
+    /// <summary>The server runs: only old logs, crash reports and old backups are offered (decision 5A of the VPS clean-up).</summary>
+    public bool ShowCleanupRunningNote => CanCleanNow && _server.IsRunning;
+
+    public bool CanCleanNow => _server.FilesOnVps && !_server.IsPreparing;
 
     public string EditorTitle => _document?.Path ?? string.Empty;
 
@@ -162,8 +167,15 @@ public sealed partial class ServerFilesViewModel : ObservableObject
         OnPropertyChanged(nameof(ReadOnlyNote));
         OnPropertyChanged(nameof(ShowReadOnlyNote));
         OnPropertyChanged(nameof(ShowCleanupLocked));
+        OnPropertyChanged(nameof(ShowCleanupRunningNote));
+        OnPropertyChanged(nameof(CanCleanNow));
         SaveCommand.NotifyCanExecuteChanged();
         RunCleanupCommand.NotifyCanExecuteChanged();
+        if (IsCleanupOpen && !IsCleaning && IsAvailable)
+        {
+            // What may be cleaned changes when the server starts or stops.
+            _ = EvaluateCleanupAsync();
+        }
 
         if (!IsAvailable)
         {
@@ -596,7 +608,8 @@ public sealed partial class ServerFilesViewModel : ObservableObject
             }
 
             CleanupItems.Clear();
-            foreach (var item in plan.Items)
+            var running = _server.IsRunning;
+            foreach (var item in plan.Items.Where(i => !running || i.SafeWhileRunning))
             {
                 CleanupItems.Add(new CleanupItemViewModel(item, NotifyCleanupChanged));
             }
@@ -615,7 +628,7 @@ public sealed partial class ServerFilesViewModel : ObservableObject
         }
     }
 
-    private bool CanRunCleanup() => CanEditNow && !IsCleaning && CleanupItems.Any(i => i.IsChecked);
+    private bool CanRunCleanup() => CanCleanNow && !IsCleaning && CleanupItems.Any(i => i.IsChecked);
 
     [RelayCommand(CanExecute = nameof(CanRunCleanup))]
     private async Task RunCleanupAsync()
@@ -626,6 +639,11 @@ public sealed partial class ServerFilesViewModel : ObservableObject
         }
 
         var selected = CleanupItems.Where(i => i.IsChecked).Select(i => i.Item).ToList();
+        if (selected.Count == 0)
+        {
+            return;
+        }
+
         var ask = selected.Any(i => i.Risky) ? "Files_CleanupConfirmRisky" : "Files_CleanupConfirm";
         if (!_dialogs.Confirm(string.Format(Text.Get(ask), selected.Count, ByteSize.Format(CleanupPlan.FreedBytes(selected)))))
         {
@@ -640,9 +658,14 @@ public sealed partial class ServerFilesViewModel : ObservableObject
         try
         {
             // Checked again here: the server may have started while the dialog was open.
-            if (!CanEditNow)
+            if (!CanCleanNow)
             {
                 return;
+            }
+
+            if (_server.IsRunning)
+            {
+                selected = [.. selected.Where(i => i.SafeWhileRunning)];
             }
 
             var result = await Organizer(browser).ExecutePlanAsync(selected, token);

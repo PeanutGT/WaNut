@@ -3733,7 +3733,7 @@ Start with the copy on this PC instead? Anything played on the VPS since the las
     <value>Nothing to clean up. Nice and tidy!</value>
   </data>
   <data name="Files_CleanupLocked" xml:space="preserve">
-    <value>To clean up, stop the server and make sure its newest files are on the VPS. You can still look at the list.</value>
+    <value>To clean up, the server's newest files must be on the VPS and nothing may be in progress. You can still look at the list.</value>
   </data>
   <data name="Files_CleanupSummary" xml:space="preserve">
     <value>{0} of {1} selected · frees {2}</value>
@@ -4516,5 +4516,80 @@ WaNut shares it from this PC while the server runs. Windows will ask for adminis
   </data>
   <data name="VpsHost_NoBridge" xml:space="preserve">
     <value>Not running</value>
+  </data>
+  <data name="Files_CleanupRunning" xml:space="preserve">
+    <value>The server is running, so only old logs, crash reports and old backups are listed. Stop it to clean up mods and world copies too.</value>
+  </data>
+  <data name="VpsHost_CleanupLabel" xml:space="preserve">
+    <value>Clean up</value>
+  </data>
+  <data name="VpsHost_CleanupHint" xml:space="preserve">
+    <value>Things WaNut left on the VPS that nothing uses now. Only folders inside ~/wanut are touched, never a world of a server in this WaNut, and anything in use is skipped.</value>
+  </data>
+  <data name="VpsHost_CleanupEmpty" xml:space="preserve">
+    <value>Nothing to clean up.</value>
+  </data>
+  <data name="VpsHost_CleanupRun" xml:space="preserve">
+    <value>Clean up the ticked items</value>
+  </data>
+  <data name="VpsHost_CleanupConfirm" xml:space="preserve">
+    <value>Clean up {0} items on {1}? About {2} gets deleted.</value>
+  </data>
+  <data name="VpsHost_CleanupConfirmTrash" xml:space="preserve">
+    <value>{0} unknown server folders go to the VPS trash first and are deleted after {1} days, so you can still bring them back.</value>
+  </data>
+  <data name="VpsHost_CleanupDone" xml:space="preserve">
+    <value>Done: {0} items, {1} freed.</value>
+  </data>
+  <data name="VpsHost_CleanupSkipped" xml:space="preserve">
+    <value>{0} were skipped because they changed or were in use.</value>
+  </data>
+  <data name="VpsHost_ItemOfServer" xml:space="preserve">
+    <value>{0}</value>
+  </data>
+  <data name="VpsHost_Kind_OrphanServer" xml:space="preserve">
+    <value>Unknown server folder, goes to the trash</value>
+  </data>
+  <data name="VpsHost_Kind_UnusedJava" xml:space="preserve">
+    <value>Java no server here needs (downloaded again when needed)</value>
+  </data>
+  <data name="VpsHost_Kind_StaleUpload" xml:space="preserve">
+    <value>Upload that was cut short</value>
+  </data>
+  <data name="VpsHost_Kind_JavaDownloadPart" xml:space="preserve">
+    <value>Java download that was cut short</value>
+  </data>
+  <data name="VpsHost_Kind_PackHost" xml:space="preserve">
+    <value>Resource pack web folder of a stopped server</value>
+  </data>
+  <data name="VpsHost_Kind_ExpiredTrash" xml:space="preserve">
+    <value>Old trash</value>
+  </data>
+  <data name="VpsHost_TrashLabel" xml:space="preserve">
+    <value>Trash</value>
+  </data>
+  <data name="VpsHost_TrashHint" xml:space="preserve">
+    <value>Server folders wait here before they are deleted. Restore puts one back where it was.</value>
+  </data>
+  <data name="VpsHost_TrashDetail" xml:space="preserve">
+    <value>{0} · deleted on {1}</value>
+  </data>
+  <data name="VpsHost_Restore" xml:space="preserve">
+    <value>Restore</value>
+  </data>
+  <data name="VpsHost_Restored" xml:space="preserve">
+    <value>{0} is back on the VPS.</value>
+  </data>
+  <data name="VpsHost_RestoreRefused" xml:space="preserve">
+    <value>Couldn't put {0} back: it is gone, or a folder with that name exists again.</value>
+  </data>
+  <data name="VpsHost_EmptyTrash" xml:space="preserve">
+    <value>Empty trash</value>
+  </data>
+  <data name="VpsHost_EmptyTrashConfirm" xml:space="preserve">
+    <value>Delete the {0} folders in the VPS trash for good ({1})? This can't be undone.</value>
+  </data>
+  <data name="VpsHost_TrashPurged" xml:space="preserve">
+    <value>Emptied {0} folders from the trash that were there longer than 7 days ({1} freed).</value>
   </data>
 </root>

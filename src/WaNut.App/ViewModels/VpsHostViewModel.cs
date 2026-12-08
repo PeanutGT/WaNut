@@ -5,6 +5,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Renci.SshNet.Common;
 using WaNut.App.Resources;
+using WaNut.App.Services;
 using WaNut.Core.Remote;
 using WaNut.Core.Remote.Files;
 using WaNut.Core.Remote.Manage;
@@ -16,7 +17,7 @@ namespace WaNut.App.ViewModels;
 /// One VPS in the main window's sidebar and its page: whether it answers, its load, memory and disk, what WaNut keeps
 /// in ~/wanut and which server folders are on it. Read when the page opens and on Refresh, never in the background.
 /// </summary>
-public sealed partial class VpsHostViewModel(VpsProfile profile, VpsConnector connector, Func<IReadOnlyList<ServerViewModel>> servers) : ObservableObject
+public sealed partial class VpsHostViewModel(VpsProfile profile, VpsConnector connector, Func<IReadOnlyList<ServerViewModel>> servers, IDialogService dialogs) : ObservableObject
 {
     /// <summary>The ~/wanut folders with a name of their own; anything else shows its folder name.</summary>
     private static readonly string[] KnownFolders = ["servers", "java", "bridge", "trash"];
@@ -35,7 +36,20 @@ public sealed partial class VpsHostViewModel(VpsProfile profile, VpsConnector co
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(StatusText))]
+    [NotifyCanExecuteChangedFor(nameof(RunCleanupCommand), nameof(RestoreCommand), nameof(EmptyTrashCommand))]
     private bool _isLoading;
+
+    /// <summary>What the last clean-up, restore or automatic trash purge did; null when nothing happened.</summary>
+    [ObservableProperty]
+    private string? _cleanupStatus;
+
+    public ObservableCollection<VpsCleanupItemViewModel> CleanupItems { get; } = [];
+
+    public ObservableCollection<VpsTrashRowViewModel> TrashItems { get; } = [];
+
+    public bool HasCleanupItems => CleanupItems.Count > 0;
+
+    public bool HasTrash => TrashItems.Count > 0;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(StatusText), nameof(HasError))]
@@ -129,17 +143,83 @@ public sealed partial class VpsHostViewModel(VpsProfile profile, VpsConnector co
     }
 
     [RelayCommand]
-    private async Task RefreshAsync()
+    private Task RefreshAsync() => RunAsync(null);
+
+    private bool CanRunCleanup() => !IsLoading && CleanupItems.Any(i => i.IsChecked);
+
+    [RelayCommand(CanExecute = nameof(CanRunCleanup))]
+    private async Task RunCleanupAsync()
+    {
+        var selected = CleanupItems.Where(i => i.IsChecked).Select(i => i.Item).ToList();
+        var deleted = selected.Where(i => i.Kind != VpsCleanupKind.OrphanServer).Sum(i => i.Bytes);
+        var trashed = selected.Count(i => i.Kind == VpsCleanupKind.OrphanServer);
+        var ask = string.Format(CultureInfo.CurrentCulture, Text.Get("VpsHost_CleanupConfirm"), selected.Count, Name, ByteSize.Format(deleted))
+            + (trashed > 0 ? " " + string.Format(CultureInfo.CurrentCulture, Text.Get("VpsHost_CleanupConfirmTrash"), trashed, VpsCleanup.TrashDays) : string.Empty);
+        if (selected.Count == 0 || !dialogs.Confirm(ask))
+        {
+            return;
+        }
+
+        await RunAsync(async (session, token) =>
+        {
+            var result = await VpsCleanup.ExecuteAsync(session, selected, token);
+            return Describe(result);
+        });
+    }
+
+    private bool CanChangeTrash() => !IsLoading;
+
+    [RelayCommand(CanExecute = nameof(CanChangeTrash))]
+    private Task RestoreAsync(VpsTrashRowViewModel? row) => row is null ? Task.CompletedTask : RunAsync(async (session, token) =>
+        await VpsCleanup.RestoreAsync(session, row.Entry, token)
+            ? string.Format(CultureInfo.CurrentCulture, Text.Get("VpsHost_Restored"), row.Entry.OriginalName)
+            : string.Format(CultureInfo.CurrentCulture, Text.Get("VpsHost_RestoreRefused"), row.Entry.OriginalName));
+
+    [RelayCommand(CanExecute = nameof(CanChangeTrash))]
+    private async Task EmptyTrashAsync()
+    {
+        var items = TrashItems.Select(t => new VpsCleanupItem(VpsCleanupKind.ExpiredTrash, t.Entry.Name, t.Entry.Bytes, true)).ToList();
+        if (items.Count == 0 || !dialogs.Confirm(string.Format(CultureInfo.CurrentCulture, Text.Get("VpsHost_EmptyTrashConfirm"), items.Count, ByteSize.Format(items.Sum(i => i.Bytes)))))
+        {
+            return;
+        }
+
+        await RunAsync(async (session, token) => Describe(await VpsCleanup.ExecuteAsync(session, items, token)));
+    }
+
+    /// <summary>
+    /// Opens one connection, runs <paramref name="action"/> when given, then reads everything again: status, clean-up
+    /// suggestions and trash. Trash past its days is emptied on the way (decision 4A).
+    /// </summary>
+    private async Task RunAsync(Func<VpsSession, CancellationToken, Task<string?>>? action)
     {
         _refresh?.Cancel();
-        using var refresh = _refresh = new CancellationTokenSource(TimeSpan.FromMinutes(2));
+        using var refresh = _refresh = new CancellationTokenSource(TimeSpan.FromMinutes(5));
         IsLoading = true;
         ErrorText = null;
+        string? done = null;
         try
         {
             await using var session = new VpsSession(connector, Profile);
+            if (action is not null)
+            {
+                done = await action(session, refresh.Token);
+            }
+
             var status = await VpsStatusProbe.ReadAsync(session, refresh.Token);
+            var known = KnownServers();
+            var scan = await VpsCleanup.ScanAsync(session, refresh.Token);
+            var expired = VpsCleanup.Plan(scan, known, DateTime.UtcNow).Where(i => i.Kind == VpsCleanupKind.ExpiredTrash).ToList();
+            if (expired.Count > 0)
+            {
+                var purged = await VpsCleanup.ExecuteAsync(session, expired, refresh.Token);
+                done ??= string.Format(CultureInfo.CurrentCulture, Text.Get("VpsHost_TrashPurged"), purged.Done, ByteSize.Format(purged.FreedBytes));
+                scan = await VpsCleanup.ScanAsync(session, refresh.Token);
+            }
+
             Show(status);
+            ShowCleanup(scan, known);
+            CleanupStatus = done;
         }
         catch (OperationCanceledException) when (_refresh != refresh)
         {
@@ -173,6 +253,35 @@ public sealed partial class VpsHostViewModel(VpsProfile profile, VpsConnector co
                 IsLoading = false;
             }
         }
+    }
+
+    private List<VpsKnownServer> KnownServers() =>
+        [.. servers().Where(s => s.Metadata.VpsId == Id).Select(s => new VpsKnownServer(s.Id, s.Metadata.JavaMajor, s.IsPreparing))];
+
+    private void ShowCleanup(IReadOnlyList<VpsScanEntry> scan, IReadOnlyList<VpsKnownServer> known)
+    {
+        var names = servers().ToDictionary(s => s.Id, s => s.Name);
+        CleanupItems.Clear();
+        foreach (var item in VpsCleanup.Plan(scan, known, DateTime.UtcNow).Where(i => i.Kind != VpsCleanupKind.ExpiredTrash))
+        {
+            CleanupItems.Add(new VpsCleanupItemViewModel(item, names.GetValueOrDefault(item.Name), RunCleanupCommand.NotifyCanExecuteChanged));
+        }
+
+        TrashItems.Clear();
+        foreach (var entry in VpsCleanup.Trash(scan, DateTime.UtcNow))
+        {
+            TrashItems.Add(new VpsTrashRowViewModel(entry));
+        }
+
+        OnPropertyChanged(nameof(HasCleanupItems));
+        OnPropertyChanged(nameof(HasTrash));
+        RunCleanupCommand.NotifyCanExecuteChanged();
+    }
+
+    private static string Describe(VpsCleanupResult result)
+    {
+        var text = string.Format(CultureInfo.CurrentCulture, Text.Get("VpsHost_CleanupDone"), result.Done, ByteSize.Format(result.FreedBytes));
+        return result.Skipped > 0 ? text + " " + string.Format(CultureInfo.CurrentCulture, Text.Get("VpsHost_CleanupSkipped"), result.Skipped) : text;
     }
 
     /// <summary>Called when a server starts or stops, so its row shows the right state without asking the VPS again.</summary>

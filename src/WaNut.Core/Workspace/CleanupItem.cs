@@ -44,4 +44,10 @@ public sealed record CleanupItem(
     /// them, and anything holding world data does too.
     /// </summary>
     public bool CheckedByDefault => !Risky && Reason is CleanupReason.OldLog or CleanupReason.OldBackup;
+
+    /// <summary>
+    /// Safe to remove while the server runs: it never opens old logs, crash reports or expired backups again. Mods and
+    /// world copies wait until it stops.
+    /// </summary>
+    public bool SafeWhileRunning => !Risky && Reason is CleanupReason.OldLog or CleanupReason.OldBackup;
 }
