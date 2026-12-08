@@ -144,6 +144,22 @@ public sealed partial class BackupStore(TimeProvider clock)
     /// </summary>
     public IReadOnlyList<BackupInfo> Cleanup(string instanceDir, BackupRules rules) => CleanupFolder(BackupsDir(instanceDir), rules);
 
+    /// <summary>
+    /// Deletes one backup. The file is looked up again in the backups folder's own listing first, so only a file WaNut
+    /// named there can go, whatever path the caller holds. Returns false when it is already gone.
+    /// </summary>
+    public bool Delete(string instanceDir, BackupInfo backup)
+    {
+        var listed = List(instanceDir).FirstOrDefault(b => string.Equals(b.FileName, backup.FileName, StringComparison.OrdinalIgnoreCase));
+        if (listed is null)
+        {
+            return false;
+        }
+
+        File.Delete(listed.FilePath);
+        return true;
+    }
+
     private List<BackupInfo> CleanupFolder(string dir, BackupRules rules)
     {
         var deleted = Expired(ListFolder(dir), rules, clock.GetUtcNow());

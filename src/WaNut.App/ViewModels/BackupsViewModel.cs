@@ -50,7 +50,7 @@ public sealed partial class BackupsViewModel : ObservableObject
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsWorking), nameof(CanChange), nameof(WorkText))]
-    [NotifyCanExecuteChangedFor(nameof(BackUpNowCommand), nameof(RestoreCommand), nameof(ReplaceWorldCommand), nameof(ResetWorldCommand), nameof(ExportWorldCommand), nameof(ExportBackupCommand))]
+    [NotifyCanExecuteChangedFor(nameof(BackUpNowCommand), nameof(RestoreCommand), nameof(ReplaceWorldCommand), nameof(ResetWorldCommand), nameof(ExportWorldCommand), nameof(ExportBackupCommand), nameof(DeleteCommand))]
     private BackupReason? _working;
 
     [ObservableProperty]
@@ -422,6 +422,42 @@ public sealed partial class BackupsViewModel : ObservableObject
             return string.Format(Text.Get("Backups_Restored"), item.DateText);
         });
     }
+
+    /// <summary>Deletes one backup after asking. Works while the server runs, because a backup is a separate file.</summary>
+    [RelayCommand(CanExecute = nameof(CanDelete))]
+    private async Task DeleteAsync(BackupItemViewModel? item)
+    {
+        if (item is null || !_dialogs.Confirm(string.Format(Text.Get("Backups_ConfirmDelete"), item.DateText, item.ReasonText, item.SizeText)))
+        {
+            return;
+        }
+
+        ErrorText = null;
+        DoneText = null;
+        try
+        {
+            if (OnTheVps)
+            {
+                await using var files = await _server.OpenVpsFilesAsync(CancellationToken.None);
+                await _vpsBackups.DeleteAsync(files, item.Info);
+            }
+            else
+            {
+                _store.Delete(_server.InstanceDir, item.Info);
+            }
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException || ServerController.IsVpsProblem(e))
+        {
+            ErrorText = string.Format(Text.Get("Backups_DeleteFailed"), OnTheVps ? ServerController.VpsMessage(e) : e.Message);
+            Reload();
+            return;
+        }
+
+        DoneText = string.Format(Text.Get("Backups_Deleted"), item.DateText);
+        Reload();
+    }
+
+    private bool CanDelete(BackupItemViewModel? item) => item is not null && Working is null;
 
     /// <summary>Picks the folder every backup is also copied to, starting from OneDrive when there is one.</summary>
     [RelayCommand]

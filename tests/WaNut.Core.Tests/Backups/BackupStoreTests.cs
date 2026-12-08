@@ -42,6 +42,31 @@ public sealed class BackupStoreTests : IDisposable
     }
 
     [Fact]
+    public async Task Delete_ListedBackup_RemovesOnlyThatFile()
+    {
+        WriteWorld();
+        var first = await BackUpAsync();
+        WriteFile("backups/notes.zip", "mine");
+
+        Assert.True(_store.Delete(Dir, first));
+
+        Assert.False(File.Exists(first.FilePath));
+        Assert.True(File.Exists(Path.Combine(Dir, "backups", "notes.zip")));
+        Assert.False(_store.Delete(Dir, first));
+    }
+
+    [Fact]
+    public void Delete_FileNotNamedByWaNut_KeepsIt()
+    {
+        WriteFile("backups/notes.zip", "mine");
+        var path = Path.Combine(Dir, "backups", "notes.zip");
+
+        Assert.False(_store.Delete(Dir, new BackupInfo(path, DateTimeOffset.UtcNow, BackupReason.Manual, 4)));
+
+        Assert.True(File.Exists(path));
+    }
+
+    [Fact]
     public async Task CreateAsync_NoWorld_ReturnsNull()
     {
         Assert.Null(await _store.CreateAsync(Dir, BackupReason.Start));

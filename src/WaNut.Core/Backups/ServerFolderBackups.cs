@@ -134,6 +134,24 @@ public sealed class ServerFolderBackups(BackupStore names)
         return safety;
     }
 
+    /// <summary>
+    /// Deletes one backup. The name is matched exactly against a fresh listing of the backups folder, and the path
+    /// deleted is the listing's own, so nothing outside backups/ or not named by WaNut can go. Returns false when it
+    /// is already gone. Safe while the server runs: a backup is a separate file.
+    /// </summary>
+    public async Task<bool> DeleteAsync(IServerFileSystem files, BackupInfo backup, CancellationToken cancellationToken = default)
+    {
+        var listed = (await ListAsync(files, cancellationToken).ConfigureAwait(false))
+            .FirstOrDefault(b => string.Equals(b.FileName, backup.FileName, StringComparison.Ordinal));
+        if (listed is null)
+        {
+            return false;
+        }
+
+        await files.DeleteBatchAsync([listed.FilePath], cancellationToken).ConfigureAwait(false);
+        return true;
+    }
+
     /// <summary>Deletes the backups past <paramref name="rules"/> (<see cref="BackupStore.Expired"/>) and returns them.</summary>
     public async Task<IReadOnlyList<BackupInfo>> CleanupAsync(
         IServerFileSystem files, BackupRules rules, DateTimeOffset now, CancellationToken cancellationToken = default)

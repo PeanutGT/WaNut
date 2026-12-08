@@ -27,6 +27,8 @@ public sealed class BackupItemViewModel(BackupInfo info)
 
     public string ExportLabel => string.Format(Text.Get("Backups_ExportLabel"), DateText, ReasonText);
 
+    public string DeleteLabel => string.Format(Text.Get("Backups_DeleteLabel"), DateText, ReasonText);
+
     public override string ToString() => AccessibleName;
 
     internal static string FormatSize(long bytes) => bytes >= 1024L * 1024 * 1024
