@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.Collections.Specialized;
 using System.IO;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -11,6 +12,7 @@ using WaNut.Core.Mods;
 using WaNut.Core.Network;
 using WaNut.Core.Onboarding;
 using WaNut.Core.Profiling;
+using WaNut.Core.Remote;
 using WaNut.Core.Settings;
 
 namespace WaNut.App.ViewModels;
@@ -31,6 +33,7 @@ public sealed partial class MainViewModel : ObservableObject
     private readonly DiscordNotifier _discord;
     private readonly PlayerFaces _faces;
     private readonly BridgeManager _bridge;
+    private readonly VpsConnector _vpsConnector;
 
     public MainViewModel(
         InstanceStore store,
@@ -51,8 +54,10 @@ public sealed partial class MainViewModel : ObservableObject
         GuideViewModel guide,
         PlayerFaces faces,
         BridgeManager bridge,
-        PresenceService presence)
+        PresenceService presence,
+        VpsConnector vpsConnector)
     {
+        _vpsConnector = vpsConnector;
         _faces = faces;
         _bridge = bridge;
         Guide = guide;
@@ -73,6 +78,8 @@ public sealed partial class MainViewModel : ObservableObject
         _backups = backups;
         AppSettings = appSettings;
         Reload();
+        SyncVpsHosts();
+        appSettings.VpsList.CollectionChanged += OnVpsListChanged;
         presence.Start(() => Servers);
     }
 
@@ -86,6 +93,60 @@ public sealed partial class MainViewModel : ObservableObject
 
     [ObservableProperty]
     private ServerViewModel? _selectedServer;
+
+    /// <summary>The VPS machines from App settings, listed under the servers in the sidebar.</summary>
+    public ObservableCollection<VpsHostViewModel> VpsHosts { get; } = [];
+
+    /// <summary>The VPS whose page shows on the right; selecting one clears <see cref="SelectedServer"/> and the other way round.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasSelectedVps))]
+    private VpsHostViewModel? _selectedVps;
+
+    public bool HasSelectedVps => SelectedVps is not null;
+
+    partial void OnSelectedServerChanged(ServerViewModel? value)
+    {
+        if (value is not null)
+        {
+            SelectedVps = null;
+        }
+    }
+
+    partial void OnSelectedVpsChanged(VpsHostViewModel? value)
+    {
+        if (value is null)
+        {
+            return;
+        }
+
+        SelectedServer = null;
+        value.RefreshServerStates();
+        value.EnsureLoaded();
+    }
+
+    private void OnVpsListChanged(object? sender, NotifyCollectionChangedEventArgs e) => SyncVpsHosts();
+
+    /// <summary>Keeps one page per VPS profile; an edited profile keeps its page and what it last read.</summary>
+    private void SyncVpsHosts()
+    {
+        var existing = VpsHosts.ToDictionary(h => h.Id);
+        var selected = SelectedVps?.Id;
+        VpsHosts.Clear();
+        foreach (var profile in AppSettings.VpsList)
+        {
+            if (existing.GetValueOrDefault(profile.Id) is { } host)
+            {
+                host.Update(profile);
+                VpsHosts.Add(host);
+            }
+            else
+            {
+                VpsHosts.Add(new VpsHostViewModel(profile, _vpsConnector, () => Servers));
+            }
+        }
+
+        SelectedVps = VpsHosts.FirstOrDefault(h => h.Id == selected);
+    }
 
     [ObservableProperty]
     private bool _isShuttingDown;

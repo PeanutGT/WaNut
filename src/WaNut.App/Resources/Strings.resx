@@ -4406,4 +4406,115 @@ WaNut shares it from this PC while the server runs. Windows will ask for adminis
   <data name="Packs_UnsavedQuitAsk" xml:space="preserve">
     <value>The resource pack list of {0} has changes that are not saved. Close WaNut and throw them away?</value>
   </data>
+  <data name="VpsHost_SidebarTitle" xml:space="preserve">
+    <value>VPS</value>
+  </data>
+  <data name="VpsHost_Checking" xml:space="preserve">
+    <value>Checking…</value>
+  </data>
+  <data name="VpsHost_Unreachable" xml:space="preserve">
+    <value>Can't reach</value>
+  </data>
+  <data name="VpsHost_SidebarStatus" xml:space="preserve">
+    <value>{0} free</value>
+  </data>
+  <data name="VpsHost_TimedOut" xml:space="preserve">
+    <value>The VPS took too long to answer. Try Refresh again later.</value>
+  </data>
+  <data name="VpsHost_Unknown" xml:space="preserve">
+    <value>–</value>
+  </data>
+  <data name="VpsHost_Refresh" xml:space="preserve">
+    <value>Refresh</value>
+  </data>
+  <data name="VpsHost_LatencyLabel" xml:space="preserve">
+    <value>Answer time</value>
+  </data>
+  <data name="VpsHost_Latency" xml:space="preserve">
+    <value>{0} ms</value>
+  </data>
+  <data name="VpsHost_UptimeLabel" xml:space="preserve">
+    <value>On for</value>
+  </data>
+  <data name="VpsHost_UptimeValue" xml:space="preserve">
+    <value>{0} d {1} h</value>
+  </data>
+  <data name="VpsHost_LoadLabel" xml:space="preserve">
+    <value>CPU load</value>
+  </data>
+  <data name="VpsHost_LoadValue" xml:space="preserve">
+    <value>{0:P0}</value>
+  </data>
+  <data name="VpsHost_Busy" xml:space="preserve">
+    <value>More work than CPU cores: servers may lag.</value>
+  </data>
+  <data name="VpsHost_MemoryLabel" xml:space="preserve">
+    <value>Memory</value>
+  </data>
+  <data name="VpsHost_UsedOf" xml:space="preserve">
+    <value>{0} of {1} used</value>
+  </data>
+  <data name="VpsHost_DiskLabel" xml:space="preserve">
+    <value>Disk</value>
+  </data>
+  <data name="VpsHost_DiskValue" xml:space="preserve">
+    <value>{0} free of {1}</value>
+  </data>
+  <data name="VpsHost_DiskLow" xml:space="preserve">
+    <value>The VPS disk is almost full. Worlds and backups need room to save, so free some space soon.</value>
+  </data>
+  <data name="VpsHost_ServersLabel" xml:space="preserve">
+    <value>Servers on this VPS</value>
+  </data>
+  <data name="VpsHost_NoServers" xml:space="preserve">
+    <value>No server folders on this VPS yet.</value>
+  </data>
+  <data name="VpsHost_ServerRunning" xml:space="preserve">
+    <value>Running</value>
+  </data>
+  <data name="VpsHost_ServerStopped" xml:space="preserve">
+    <value>Stopped</value>
+  </data>
+  <data name="VpsHost_OrphanName" xml:space="preserve">
+    <value>Unknown folder {0}</value>
+  </data>
+  <data name="VpsHost_OrphanState" xml:space="preserve">
+    <value>Not in WaNut</value>
+  </data>
+  <data name="VpsHost_OrphanHint" xml:space="preserve">
+    <value>Unknown folders belong to no server in this WaNut, for example one made on another PC or left by a delete that didn't finish.</value>
+  </data>
+  <data name="VpsHost_UsageLabel" xml:space="preserve">
+    <value>What WaNut keeps on the VPS</value>
+  </data>
+  <data name="VpsHost_Folder_servers" xml:space="preserve">
+    <value>Servers</value>
+  </data>
+  <data name="VpsHost_Folder_java" xml:space="preserve">
+    <value>Java</value>
+  </data>
+  <data name="VpsHost_Folder_bridge" xml:space="preserve">
+    <value>Discord bridge</value>
+  </data>
+  <data name="VpsHost_Folder_trash" xml:space="preserve">
+    <value>Trash</value>
+  </data>
+  <data name="VpsHost_JavaLabel" xml:space="preserve">
+    <value>Java</value>
+  </data>
+  <data name="VpsHost_NoJava" xml:space="preserve">
+    <value>None yet. WaNut downloads Java when a server first starts here.</value>
+  </data>
+  <data name="VpsHost_BridgeLabel" xml:space="preserve">
+    <value>Discord bridge</value>
+  </data>
+  <data name="VpsHost_BridgeServices" xml:space="preserve">
+    <value>{0} of {1} services running</value>
+  </data>
+  <data name="VpsHost_BridgeProcess" xml:space="preserve">
+    <value>Running</value>
+  </data>
+  <data name="VpsHost_NoBridge" xml:space="preserve">
+    <value>Not running</value>
+  </data>
 </root>

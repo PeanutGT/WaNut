@@ -4386,4 +4386,115 @@ WaNut 仍然開著，你的伺服器也繼續執行。如果畫面看起來不�
   <data name="Packs_UnsavedQuitAsk" xml:space="preserve">
     <value>{0} 的資源包清單有還沒儲存的變更。要關閉 WaNut 並捨棄它們嗎？</value>
   </data>
+  <data name="VpsHost_SidebarTitle" xml:space="preserve">
+    <value>VPS</value>
+  </data>
+  <data name="VpsHost_Checking" xml:space="preserve">
+    <value>檢查中…</value>
+  </data>
+  <data name="VpsHost_Unreachable" xml:space="preserve">
+    <value>連不上</value>
+  </data>
+  <data name="VpsHost_SidebarStatus" xml:space="preserve">
+    <value>剩 {0}</value>
+  </data>
+  <data name="VpsHost_TimedOut" xml:space="preserve">
+    <value>VPS 太久沒有回應，請稍後再按「重新整理」。</value>
+  </data>
+  <data name="VpsHost_Unknown" xml:space="preserve">
+    <value>–</value>
+  </data>
+  <data name="VpsHost_Refresh" xml:space="preserve">
+    <value>重新整理</value>
+  </data>
+  <data name="VpsHost_LatencyLabel" xml:space="preserve">
+    <value>回應時間</value>
+  </data>
+  <data name="VpsHost_Latency" xml:space="preserve">
+    <value>{0} 毫秒</value>
+  </data>
+  <data name="VpsHost_UptimeLabel" xml:space="preserve">
+    <value>已開機</value>
+  </data>
+  <data name="VpsHost_UptimeValue" xml:space="preserve">
+    <value>{0} 天 {1} 小時</value>
+  </data>
+  <data name="VpsHost_LoadLabel" xml:space="preserve">
+    <value>CPU 負載</value>
+  </data>
+  <data name="VpsHost_LoadValue" xml:space="preserve">
+    <value>{0:P0}</value>
+  </data>
+  <data name="VpsHost_Busy" xml:space="preserve">
+    <value>工作量超過 CPU 核心數，伺服器可能會卡。</value>
+  </data>
+  <data name="VpsHost_MemoryLabel" xml:space="preserve">
+    <value>記憶體</value>
+  </data>
+  <data name="VpsHost_UsedOf" xml:space="preserve">
+    <value>已用 {0}，共 {1}</value>
+  </data>
+  <data name="VpsHost_DiskLabel" xml:space="preserve">
+    <value>硬碟</value>
+  </data>
+  <data name="VpsHost_DiskValue" xml:space="preserve">
+    <value>剩 {0}，共 {1}</value>
+  </data>
+  <data name="VpsHost_DiskLow" xml:space="preserve">
+    <value>VPS 的硬碟快滿了。世界和備份需要空間才能存檔，請盡快清出一些空間。</value>
+  </data>
+  <data name="VpsHost_ServersLabel" xml:space="preserve">
+    <value>這台 VPS 上的伺服器</value>
+  </data>
+  <data name="VpsHost_NoServers" xml:space="preserve">
+    <value>這台 VPS 上還沒有伺服器資料夾。</value>
+  </data>
+  <data name="VpsHost_ServerRunning" xml:space="preserve">
+    <value>執行中</value>
+  </data>
+  <data name="VpsHost_ServerStopped" xml:space="preserve">
+    <value>已停止</value>
+  </data>
+  <data name="VpsHost_OrphanName" xml:space="preserve">
+    <value>不明資料夾 {0}</value>
+  </data>
+  <data name="VpsHost_OrphanState" xml:space="preserve">
+    <value>不在 WaNut 裡</value>
+  </data>
+  <data name="VpsHost_OrphanHint" xml:space="preserve">
+    <value>不明資料夾不屬於這個 WaNut 的任何伺服器，例如在別台電腦建立的，或刪除到一半沒完成留下的。</value>
+  </data>
+  <data name="VpsHost_UsageLabel" xml:space="preserve">
+    <value>WaNut 在 VPS 上存的東西</value>
+  </data>
+  <data name="VpsHost_Folder_servers" xml:space="preserve">
+    <value>伺服器</value>
+  </data>
+  <data name="VpsHost_Folder_java" xml:space="preserve">
+    <value>Java</value>
+  </data>
+  <data name="VpsHost_Folder_bridge" xml:space="preserve">
+    <value>Discord 橋接</value>
+  </data>
+  <data name="VpsHost_Folder_trash" xml:space="preserve">
+    <value>回收桶</value>
+  </data>
+  <data name="VpsHost_JavaLabel" xml:space="preserve">
+    <value>Java</value>
+  </data>
+  <data name="VpsHost_NoJava" xml:space="preserve">
+    <value>還沒有。伺服器第一次在這裡啟動時，WaNut 會下載 Java。</value>
+  </data>
+  <data name="VpsHost_BridgeLabel" xml:space="preserve">
+    <value>Discord 橋接</value>
+  </data>
+  <data name="VpsHost_BridgeServices" xml:space="preserve">
+    <value>{1} 個服務中有 {0} 個在執行</value>
+  </data>
+  <data name="VpsHost_BridgeProcess" xml:space="preserve">
+    <value>執行中</value>
+  </data>
+  <data name="VpsHost_NoBridge" xml:space="preserve">
+    <value>沒有在執行</value>
+  </data>
 </root>

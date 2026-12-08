@@ -149,6 +149,71 @@
           </StackPanel>
         </Border>
 
+        <!-- The VPS machines from App settings; selecting one shows its page on the right. -->
+        <DockPanel DockPanel.Dock="Bottom" Margin="0,12,0,0">
+          <DockPanel.Style>
+            <Style TargetType="DockPanel">
+              <Style.Triggers>
+                <DataTrigger Binding="{Binding VpsHosts.Count}" Value="0">
+                  <Setter Property="Visibility" Value="Collapsed" />
+                </DataTrigger>
+              </Style.Triggers>
+            </Style>
+          </DockPanel.Style>
+          <TextBlock DockPanel.Dock="Top" Text="{res:Text VpsHost_SidebarTitle}" Margin="6,0,0,6">
+            <TextBlock.Style>
+              <Style TargetType="TextBlock" BasedOn="{StaticResource SectionCaption}">
+                <Style.Triggers>
+                  <DataTrigger Binding="{Binding SidebarCollapsed, RelativeSource={RelativeSource AncestorType=Window}}" Value="True">
+                    <Setter Property="Visibility" Value="Collapsed" />
+                  </DataTrigger>
+                </Style.Triggers>
+              </Style>
+            </TextBlock.Style>
+          </TextBlock>
+          <ListBox x:Name="VpsList" ItemsSource="{Binding VpsHosts}" SelectedItem="{Binding SelectedVps}"
+                   AutomationProperties.Name="{res:Text VpsHost_SidebarTitle}">
+            <ListBox.ItemContainerStyle>
+              <Style TargetType="ListBoxItem" BasedOn="{StaticResource {x:Type ListBoxItem}}">
+                <Setter Property="AutomationProperties.Name" Value="{Binding Name}" />
+                <Setter Property="AutomationProperties.ItemStatus" Value="{Binding StatusText}" />
+              </Style>
+            </ListBox.ItemContainerStyle>
+            <ListBox.ItemTemplate>
+              <DataTemplate>
+                <Grid ToolTip="{Binding Address}">
+                  <TextBlock Text="{Binding Initial}" FontWeight="Bold" FontSize="{StaticResource FontSubheading}"
+                             VerticalAlignment="Center" Visibility="Collapsed">
+                    <TextBlock.Style>
+                      <Style TargetType="TextBlock">
+                        <Style.Triggers>
+                          <DataTrigger Binding="{Binding SidebarCollapsed, RelativeSource={RelativeSource AncestorType=Window}}" Value="True">
+                            <Setter Property="Visibility" Value="Visible" />
+                          </DataTrigger>
+                        </Style.Triggers>
+                      </Style>
+                    </TextBlock.Style>
+                  </TextBlock>
+                  <StackPanel>
+                    <StackPanel.Style>
+                      <Style TargetType="StackPanel">
+                        <Style.Triggers>
+                          <DataTrigger Binding="{Binding SidebarCollapsed, RelativeSource={RelativeSource AncestorType=Window}}" Value="True">
+                            <Setter Property="Visibility" Value="Collapsed" />
+                          </DataTrigger>
+                        </Style.Triggers>
+                      </Style>
+                    </StackPanel.Style>
+                    <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                    <TextBlock Text="{Binding StatusText}" Style="{StaticResource MutedText}" FontSize="{StaticResource FontSmall}"
+                               TextTrimming="CharacterEllipsis" />
+                  </StackPanel>
+                </Grid>
+              </DataTemplate>
+            </ListBox.ItemTemplate>
+          </ListBox>
+        </DockPanel>
+
         <!-- With no servers yet, the big button in the middle takes over. -->
         <Border DockPanel.Dock="Bottom" Style="{StaticResource HiddenWhenNoServers}" Margin="0,12,0,0">
           <Button x:Name="SidebarCreateButton" Command="{Binding CreateServerCommand}"
@@ -302,10 +367,27 @@
               <DataTrigger Binding="{Binding Servers.Count}" Value="0">
                 <Setter Property="Visibility" Value="Collapsed" />
               </DataTrigger>
+              <DataTrigger Binding="{Binding HasSelectedVps}" Value="True">
+                <Setter Property="Visibility" Value="Collapsed" />
+              </DataTrigger>
             </Style.Triggers>
           </Style>
         </TextBlock.Style>
       </TextBlock>
+
+      <!-- Selected VPS -->
+      <views:VpsHostView Margin="24,18,24,18" DataContext="{Binding SelectedVps}"
+                         behaviors:ContentTransition.Trigger="{Binding}">
+        <views:VpsHostView.Style>
+          <Style TargetType="views:VpsHostView">
+            <Style.Triggers>
+              <DataTrigger Binding="{Binding}" Value="{x:Null}">
+                <Setter Property="Visibility" Value="Collapsed" />
+              </DataTrigger>
+            </Style.Triggers>
+          </Style>
+        </views:VpsHostView.Style>
+      </views:VpsHostView>
 
       <!-- Selected server -->
       <DockPanel Margin="24,18,24,18" DataContext="{Binding SelectedServer}"
