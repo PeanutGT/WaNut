@@ -28,6 +28,17 @@ public sealed class AppSettingsStoreTests : IDisposable
     }
 
     [Fact]
+    public void SaveThenLoad_SidebarCollapsed_RoundTrips()
+    {
+        var store = new AppSettingsStore(new LauncherPaths(_dir.Path));
+
+        Assert.False(store.Load().SidebarCollapsed);
+        store.Save(new AppSettings { SidebarCollapsed = true });
+
+        Assert.True(store.Load().SidebarCollapsed);
+    }
+
+    [Fact]
     public void Load_NoFile_SetupNotDoneAndDefaultInstancesFolder()
     {
         var settings = new AppSettingsStore(new LauncherPaths(_dir.Path)).Load();
