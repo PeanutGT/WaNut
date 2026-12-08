@@ -39,6 +39,7 @@ public sealed partial class AppSettingsViewModel : ObservableObject
         CheckForUpdates = settings.CheckForUpdates;
         Language = UiLanguages.Resolve(settings.Language);
         Theme = settings.Theme;
+        SidebarCollapsed = settings.SidebarCollapsed;
         InviteNote = settings.InviteNote ?? string.Empty;
         CloseAction = settings.CloseAction;
         BackupCopyDir = settings.BackupCopyDir ?? string.Empty;
@@ -95,6 +96,12 @@ public sealed partial class AppSettingsViewModel : ObservableObject
 
     [ObservableProperty]
     private ThemeChoice _theme;
+
+    /// <summary>The server list's folded state, kept so the window opens the way it was left.</summary>
+    [ObservableProperty]
+    private bool _sidebarCollapsed;
+
+    partial void OnSidebarCollapsedChanged(bool value) => Save();
 
     /// <summary>Remembered for every server's invite card: hosts usually use one VPN network.</summary>
     [ObservableProperty]
@@ -368,6 +375,7 @@ public sealed partial class AppSettingsViewModel : ObservableObject
                 CheckForUpdates = CheckForUpdates,
                 Language = Language,
                 Theme = Theme,
+                SidebarCollapsed = SidebarCollapsed,
                 InviteNote = InviteNote.Trim().Length == 0 ? null : InviteNote.Trim(),
                 Discord = Discord,
                 CloseAction = CloseAction,

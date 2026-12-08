@@ -36,6 +36,9 @@ public sealed record AppSettings
     /// <summary>True once the tour of a server's tabs was finished or skipped; it waits for the first server.</summary>
     public bool GuideTabsDone { get; init; }
 
+    /// <summary>True when the server list was left folded to the narrow strip; restored at the next start.</summary>
+    public bool SidebarCollapsed { get; init; }
+
     /// <summary>The UI language as a culture name ("en" or "zh-TW"); null or unknown means English.</summary>
     public string? Language { get; init; }
 

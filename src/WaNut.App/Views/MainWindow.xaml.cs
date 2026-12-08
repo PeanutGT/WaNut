@@ -39,6 +39,8 @@ public partial class MainWindow : Window
         _tray = tray;
         _crashGuard = crashGuard;
         GuideLayer.FindTarget = FindGuideTarget;
+        SidebarCollapsed = viewModel.AppSettings.SidebarCollapsed;
+        SidebarToggle.Content = SidebarCollapsed ? "»" : "«";
         viewModel.TabRequested += (_, tab) => ServerTabs.SelectedIndex = (int)tab;
         Loaded += (_, _) =>
         {
@@ -65,6 +67,7 @@ public partial class MainWindow : Window
     {
         SidebarCollapsed = !SidebarCollapsed;
         SidebarToggle.Content = SidebarCollapsed ? "»" : "«";
+        _viewModel.AppSettings.SidebarCollapsed = SidebarCollapsed;
     }
 
     private void OnServerTabChanged(object sender, SelectionChangedEventArgs e)
