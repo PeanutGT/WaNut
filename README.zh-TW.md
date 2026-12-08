@@ -9,7 +9,7 @@
 
 <p align="center">
   <a href="https://github.com/PeanutGT/WaNut/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/PeanutGT/WaNut/ci.yml?branch=main&label=CI" alt="CI"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/github/license/PeanutGT/WaNut" alt="License: GPL-3.0"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-personal%20use%20only-lightgrey" alt="License: personal use only"></a>
   <a href="https://github.com/PeanutGT/WaNut/releases/latest"><img src="https://img.shields.io/github/v/release/PeanutGT/WaNut?color=e07a3a" alt="Latest release"></a>
   <a href="https://github.com/PeanutGT/WaNut/releases"><img src="https://img.shields.io/github/downloads/PeanutGT/WaNut/total?color=8a5a3c" alt="Downloads"></a>
   <img src="https://img.shields.io/badge/platform-Windows-0078d4" alt="Windows">
@@ -88,7 +88,7 @@ dotnet test
 ```
 
 ## 授權
-WaNut 是自由軟體，採用 [GNU 通用公共授權條款第 3 版（GPL-3.0）](LICENSE)。你可以使用、研究、修改和分享它；如果分享修改過的版本，也必須以相同授權條款開放原始碼。
+WaNut © 2026 Peanut，保留所有權利。可下載並供個人、非商業使用；未經書面許可，不得修改、抄錄、散布或販售，詳見 [LICENSE](LICENSE)。先前以 GPL-3.0 釋出的版本，對已取得者仍維持 GPL。第三方元件請見 [THIRD-PARTY-NOTICES.md](docs/THIRD-PARTY-NOTICES.md)。
 
 標題字型使用[昭源環方 Chiron GoRound TC](https://github.com/chiron-fonts/chiron-go-round-tc)，採用 [SIL 開放字型授權 1.1](src/WaNut.App/Assets/Fonts/ChironGoRoundTC-LICENSE.txt)。
 
