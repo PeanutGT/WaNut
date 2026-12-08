@@ -4593,4 +4593,19 @@ WaNut 仍然開著，你的伺服器也繼續執行。如果畫面看起來不�
   <data name="VpsHost_LowDiskClean" xml:space="preserve">
     <value>去清理</value>
   </data>
+  <data name="Backups_Delete" xml:space="preserve">
+    <value>刪除</value>
+  </data>
+  <data name="Backups_DeleteLabel" xml:space="preserve">
+    <value>刪除 {0} 的備份（{1}）</value>
+  </data>
+  <data name="Backups_ConfirmDelete" xml:space="preserve">
+    <value>要刪除這個備份嗎？&#10;&#10;{0} · {1} · {2}&#10;&#10;刪除後無法復原。</value>
+  </data>
+  <data name="Backups_Deleted" xml:space="preserve">
+    <value>已刪除 {0} 的備份。</value>
+  </data>
+  <data name="Backups_DeleteFailed" xml:space="preserve">
+    <value>無法刪除這個備份：{0}</value>
+  </data>
 </root>

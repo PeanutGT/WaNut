@@ -67,6 +67,46 @@ public sealed class ServerFolderBackupsTests : IDisposable
     }
 
     [Fact]
+    public async Task DeleteAsync_ListedBackup_RemovesOnlyThatOne()
+    {
+        await WorldAsync("world", "one");
+        var first = await _backups.CreateAsync(_files, BackupReason.ModUpdate);
+        var second = await _backups.CreateAsync(_files, BackupReason.Manual);
+
+        Assert.True(await _backups.DeleteAsync(_files, first!));
+
+        Assert.False(await _files.ExistsAsync(first!.FilePath));
+        Assert.True(await _files.ExistsAsync(second!.FilePath));
+        Assert.True(await _files.ExistsAsync("world/level.dat"));
+    }
+
+    [Fact]
+    public async Task DeleteAsync_AlreadyGone_ReturnsFalse()
+    {
+        await WorldAsync("world", "one");
+        var backup = await _backups.CreateAsync(_files, BackupReason.Manual);
+        await _files.DeleteBatchAsync([backup!.FilePath]);
+
+        Assert.False(await _backups.DeleteAsync(_files, backup));
+    }
+
+    [Fact]
+    public async Task DeleteAsync_PathNotInBackupsFolder_DeletesNothing()
+    {
+        await _files.WriteAllTextAsync("server.properties", "level-name=world\n");
+        await _files.WriteAllTextAsync("backups/by-hand.tar.gz", "mine");
+        await _files.WriteAllTextAsync("2026-11-29_09-30-00_manual.tar.gz", "outside");
+        var forged = new BackupInfo("2026-11-29_09-30-00_manual.tar.gz", _clock.GetUtcNow(), BackupReason.Manual, 7);
+        var unnamed = new BackupInfo("backups/by-hand.tar.gz", _clock.GetUtcNow(), BackupReason.Manual, 4);
+
+        Assert.False(await _backups.DeleteAsync(_files, forged));
+        Assert.False(await _backups.DeleteAsync(_files, unnamed));
+
+        Assert.True(await _files.ExistsAsync("2026-11-29_09-30-00_manual.tar.gz"));
+        Assert.True(await _files.ExistsAsync("backups/by-hand.tar.gz"));
+    }
+
+    [Fact]
     public async Task CreateAsync_NoWorld_ReturnsNull()
     {
         await _files.WriteAllTextAsync("server.properties", "level-name=world\n");

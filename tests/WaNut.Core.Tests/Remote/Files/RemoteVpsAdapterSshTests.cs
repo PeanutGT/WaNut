@@ -413,6 +413,44 @@ public sealed class RemoteVpsAdapterSshTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task ServerFolderBackups_OverSsh_DeleteOneBackupOnly()
+    {
+        await using var files = await RemoteVpsAdapter.OpenAsync(_session, _root);
+        await files.WriteAllTextAsync("server.properties", "level-name=world\n");
+        await files.WriteAllTextAsync("world/level.dat", "x");
+        var clock = new FakeClock(new DateTimeOffset(2026, 12, 8, 9, 0, 0, TimeSpan.Zero));
+        var backups = new Core.Backups.ServerFolderBackups(new Core.Backups.BackupStore(clock));
+        var first = await backups.CreateAsync(files, Core.Backups.BackupReason.Manual);
+        clock.Advance(TimeSpan.FromMinutes(1));
+        var second = await backups.CreateAsync(files, Core.Backups.BackupReason.Manual);
+        await files.WriteAllTextAsync("backups/by-hand.tar.gz", "mine");
+
+        Assert.True(await backups.DeleteAsync(files, first!));
+        Assert.False(await backups.DeleteAsync(files, first!));
+        Assert.False(await backups.DeleteAsync(files, new Core.Backups.BackupInfo("backups/by-hand.tar.gz", clock.GetUtcNow(), Core.Backups.BackupReason.Manual, 4)));
+
+        Assert.False(await files.ExistsAsync(first!.FilePath));
+        Assert.True(await files.ExistsAsync(second!.FilePath));
+        Assert.True(await files.ExistsAsync("backups/by-hand.tar.gz"));
+        Assert.True(await files.ExistsAsync("world/level.dat"));
+    }
+
+    [Fact]
+    public async Task ServerFolderBackups_OverSsh_DeleteLinkedBackup_RefusedAndTargetKept()
+    {
+        await using var files = await RemoteVpsAdapter.OpenAsync(_session, _root);
+        await files.WriteAllTextAsync("server.properties", "level-name=world\n");
+        await _session.RunAsync($"mkdir -p /tmp/wanut-outside-{_root.Length} && echo keep > /tmp/wanut-outside-{_root.Length}/f && cd {RemoteShell.Home(_root)} && ln -s /tmp/wanut-outside-{_root.Length} backups");
+        var backups = new Core.Backups.ServerFolderBackups(new Core.Backups.BackupStore(new FakeClock(DateTimeOffset.UtcNow)));
+        var listed = new Core.Backups.BackupInfo("backups/2026-12-08_09-00-00_manual.tar.gz", DateTimeOffset.UtcNow, Core.Backups.BackupReason.Manual, 1);
+
+        Assert.False(await backups.DeleteAsync(files, listed));
+
+        var check = await _session.RunAsync($"cat /tmp/wanut-outside-{_root.Length}/f; rm -rf /tmp/wanut-outside-{_root.Length}");
+        Assert.Contains("keep", check.Output);
+    }
+
+    [Fact]
     public async Task ReplaceFoldersFromArchiveAsync_DamagedOrLinkedArchive_LeavesTheWorld()
     {
         await using var files = await RemoteVpsAdapter.OpenAsync(_session, _root);

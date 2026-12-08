@@ -4613,4 +4613,19 @@ WaNut shares it from this PC while the server runs. Windows will ask for adminis
   <data name="VpsHost_LowDiskClean" xml:space="preserve">
     <value>Clean up</value>
   </data>
+  <data name="Backups_Delete" xml:space="preserve">
+    <value>Delete</value>
+  </data>
+  <data name="Backups_DeleteLabel" xml:space="preserve">
+    <value>Delete the backup from {0} ({1})</value>
+  </data>
+  <data name="Backups_ConfirmDelete" xml:space="preserve">
+    <value>Delete this backup?&#10;&#10;{0} · {1} · {2}&#10;&#10;This can't be undone.</value>
+  </data>
+  <data name="Backups_Deleted" xml:space="preserve">
+    <value>Deleted the backup from {0}.</value>
+  </data>
+  <data name="Backups_DeleteFailed" xml:space="preserve">
+    <value>The backup couldn't be deleted: {0}</value>
+  </data>
 </root>

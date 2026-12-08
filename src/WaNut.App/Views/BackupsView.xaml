@@ -127,6 +127,10 @@
           <DataTemplate>
             <Border BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1" Padding="0,6">
               <DockPanel>
+                <Button DockPanel.Dock="Right" Content="{res:Text Backups_Delete}" Padding="12,3" VerticalAlignment="Center" Margin="6,0,0,0"
+                        AutomationProperties.Name="{Binding DeleteLabel}"
+                        Command="{Binding DataContext.DeleteCommand, RelativeSource={RelativeSource AncestorType=ListBox}}"
+                        CommandParameter="{Binding}" />
                 <Button DockPanel.Dock="Right" Content="{res:Text Backups_Export}" Padding="12,3" VerticalAlignment="Center" Margin="6,0,0,0"
                         AutomationProperties.Name="{Binding ExportLabel}"
                         Command="{Binding DataContext.ExportBackupCommand, RelativeSource={RelativeSource AncestorType=ListBox}}"
