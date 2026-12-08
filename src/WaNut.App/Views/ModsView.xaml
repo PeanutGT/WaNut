@@ -58,7 +58,21 @@
     </Style>
   </UserControl.Resources>
 
-  <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
+  <Grid>
+    <Grid.RowDefinitions>
+      <RowDefinition Height="Auto" />
+      <RowDefinition Height="*" />
+    </Grid.RowDefinitions>
+
+  <!-- Shown while something is ticked. -->
+  <Border Style="{StaticResource NoticeBanner}" Margin="3,3,18,6" MaxWidth="640" HorizontalAlignment="Left" Visibility="{Binding HasSelection, Converter={StaticResource Visible}}">
+    <StackPanel Orientation="Horizontal">
+      <Button Content="{Binding InstallSelectedText}" Command="{Binding InstallSelectedCommand}" Style="{StaticResource PrimaryButton}" Padding="12,3" />
+      <Button Content="{res:Text Mods_ClearSelection}" Command="{Binding ClearSelectionCommand}" Padding="12,3" Margin="6,0,0,0" />
+    </StackPanel>
+  </Border>
+
+  <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
                 AllowDrop="True" Background="Transparent" DragOver="OnDragOver" Drop="OnDrop">
     <StackPanel MaxWidth="640" HorizontalAlignment="Left" Margin="3,3,18,18">
       <!-- Vanilla: nothing to install, say how to get there. -->
@@ -205,14 +219,6 @@
           <TextBlock Text="{Binding FilterText}" Style="{StaticResource Hint}" Margin="0" VerticalAlignment="Center" />
         </DockPanel>
 
-        <!-- Shown while something is ticked. -->
-        <Border Style="{StaticResource NoticeBanner}" Margin="0,0,0,6" Visibility="{Binding HasSelection, Converter={StaticResource Visible}}">
-          <StackPanel Orientation="Horizontal">
-            <Button Content="{Binding InstallSelectedText}" Command="{Binding InstallSelectedCommand}" Style="{StaticResource PrimaryButton}" Padding="12,3" />
-            <Button Content="{res:Text Mods_ClearSelection}" Command="{Binding ClearSelectionCommand}" Padding="12,3" Margin="6,0,0,0" />
-          </StackPanel>
-        </Border>
-
         <ListBox Style="{StaticResource PlainList}" ItemsSource="{Binding Results}" AutomationProperties.Name="{Binding FindHeader}">
           <ListBox.ItemTemplate>
             <DataTemplate>
@@ -287,4 +293,5 @@
       </StackPanel>
     </StackPanel>
   </ScrollViewer>
+  </Grid>
 </UserControl>
