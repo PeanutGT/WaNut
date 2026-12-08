@@ -141,7 +141,7 @@ public sealed partial class MainViewModel : ObservableObject
             }
             else
             {
-                VpsHosts.Add(new VpsHostViewModel(profile, _vpsConnector, () => Servers));
+                VpsHosts.Add(new VpsHostViewModel(profile, _vpsConnector, () => Servers, _dialogs));
             }
         }
 

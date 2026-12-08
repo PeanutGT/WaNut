@@ -216,6 +216,10 @@
                   Visibility="{Binding ShowCleanupLocked, Converter={StaticResource Visible}}">
             <TextBlock Text="{res:Text Files_CleanupLocked}" TextWrapping="Wrap" />
           </Border>
+          <Border Style="{StaticResource NoticeBanner}" Margin="0,0,0,6"
+                  Visibility="{Binding ShowCleanupRunningNote, Converter={StaticResource Visible}}">
+            <TextBlock Text="{res:Text Files_CleanupRunning}" TextWrapping="Wrap" />
+          </Border>
           <Border Style="{StaticResource ErrorBanner}" Margin="0,0,0,6"
                   Visibility="{Binding CleanupHasRisk, Converter={StaticResource Visible}}">
             <TextBlock Text="{res:Text Files_CleanupRiskBanner}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />

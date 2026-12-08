@@ -3713,7 +3713,7 @@ WaNut 仍然開著，你的伺服器也繼續執行。如果畫面看起來不�
     <value>沒有需要清理的東西，很整齊！</value>
   </data>
   <data name="Files_CleanupLocked" xml:space="preserve">
-    <value>要先停止伺服器，而且最新的檔案要在 VPS 上，才能清理。清單還是可以先看。</value>
+    <value>伺服器最新的檔案要在 VPS 上，而且沒有正在進行的工作，才能清理。清單還是可以先看。</value>
   </data>
   <data name="Files_CleanupSummary" xml:space="preserve">
     <value>已勾選 {0} / {1} 項 · 可釋放 {2}</value>
@@ -4496,5 +4496,80 @@ WaNut 仍然開著，你的伺服器也繼續執行。如果畫面看起來不�
   </data>
   <data name="VpsHost_NoBridge" xml:space="preserve">
     <value>沒有在執行</value>
+  </data>
+  <data name="Files_CleanupRunning" xml:space="preserve">
+    <value>伺服器正在執行，所以只列出舊 log、crash report 和過期備份。停止後才能清理 mod 和世界副本。</value>
+  </data>
+  <data name="VpsHost_CleanupLabel" xml:space="preserve">
+    <value>清理</value>
+  </data>
+  <data name="VpsHost_CleanupHint" xml:space="preserve">
+    <value>WaNut 留在 VPS 上、現在沒有在用的東西。只會動 ~/wanut 裡面的資料夾，不會碰這個 WaNut 裡任何伺服器的世界，正在使用中的也會跳過。</value>
+  </data>
+  <data name="VpsHost_CleanupEmpty" xml:space="preserve">
+    <value>沒有需要清理的東西。</value>
+  </data>
+  <data name="VpsHost_CleanupRun" xml:space="preserve">
+    <value>清理勾選的項目</value>
+  </data>
+  <data name="VpsHost_CleanupConfirm" xml:space="preserve">
+    <value>要清理 {1} 上的 {0} 個項目嗎？大約會刪掉 {2}。</value>
+  </data>
+  <data name="VpsHost_CleanupConfirmTrash" xml:space="preserve">
+    <value>其中 {0} 個不明伺服器資料夾會先移到 VPS 回收桶，{1} 天後才刪除，在那之前都還能救回來。</value>
+  </data>
+  <data name="VpsHost_CleanupDone" xml:space="preserve">
+    <value>完成：{0} 個項目，清出 {1}。</value>
+  </data>
+  <data name="VpsHost_CleanupSkipped" xml:space="preserve">
+    <value>有 {0} 個因為內容改變或正在使用而跳過。</value>
+  </data>
+  <data name="VpsHost_ItemOfServer" xml:space="preserve">
+    <value>{0}</value>
+  </data>
+  <data name="VpsHost_Kind_OrphanServer" xml:space="preserve">
+    <value>不明伺服器資料夾，移到回收桶</value>
+  </data>
+  <data name="VpsHost_Kind_UnusedJava" xml:space="preserve">
+    <value>這裡沒有伺服器需要的 Java（需要時會再下載）</value>
+  </data>
+  <data name="VpsHost_Kind_StaleUpload" xml:space="preserve">
+    <value>中斷的上傳</value>
+  </data>
+  <data name="VpsHost_Kind_JavaDownloadPart" xml:space="preserve">
+    <value>中斷的 Java 下載</value>
+  </data>
+  <data name="VpsHost_Kind_PackHost" xml:space="preserve">
+    <value>已停止伺服器的資源包網頁資料夾</value>
+  </data>
+  <data name="VpsHost_Kind_ExpiredTrash" xml:space="preserve">
+    <value>過期的回收桶項目</value>
+  </data>
+  <data name="VpsHost_TrashLabel" xml:space="preserve">
+    <value>回收桶</value>
+  </data>
+  <data name="VpsHost_TrashHint" xml:space="preserve">
+    <value>伺服器資料夾刪除前會先放在這裡。按「救回」會放回原本的位置。</value>
+  </data>
+  <data name="VpsHost_TrashDetail" xml:space="preserve">
+    <value>{0} · {1} 刪除</value>
+  </data>
+  <data name="VpsHost_Restore" xml:space="preserve">
+    <value>救回</value>
+  </data>
+  <data name="VpsHost_Restored" xml:space="preserve">
+    <value>{0} 已經放回 VPS。</value>
+  </data>
+  <data name="VpsHost_RestoreRefused" xml:space="preserve">
+    <value>沒辦法放回 {0}：它已經不見了，或是又有同名的資料夾。</value>
+  </data>
+  <data name="VpsHost_EmptyTrash" xml:space="preserve">
+    <value>清空回收桶</value>
+  </data>
+  <data name="VpsHost_EmptyTrashConfirm" xml:space="preserve">
+    <value>要永久刪除 VPS 回收桶裡的 {0} 個資料夾（{1}）嗎？刪除後無法復原。</value>
+  </data>
+  <data name="VpsHost_TrashPurged" xml:space="preserve">
+    <value>已從回收桶清掉 {0} 個放超過 7 天的資料夾（清出 {1}）。</value>
   </data>
 </root>

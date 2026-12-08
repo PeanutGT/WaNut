@@ -144,6 +144,67 @@
           </StackPanel>
         </Border>
 
+        <!-- Clean-up: what WaNut left in ~/wanut that nothing uses -->
+        <Border Style="{StaticResource Card}">
+          <StackPanel>
+            <TextBlock Text="{res:Text VpsHost_CleanupLabel}" Style="{StaticResource SectionCaption}" Margin="0,0,0,6" />
+            <TextBlock Text="{res:Text VpsHost_CleanupHint}" Style="{StaticResource Hint}" Margin="0,0,0,6" />
+            <TextBlock Text="{res:Text VpsHost_CleanupEmpty}">
+              <TextBlock.Style>
+                <Style TargetType="TextBlock" BasedOn="{StaticResource MutedText}">
+                  <Style.Triggers>
+                    <DataTrigger Binding="{Binding HasCleanupItems}" Value="True">
+                      <Setter Property="Visibility" Value="Collapsed" />
+                    </DataTrigger>
+                  </Style.Triggers>
+                </Style>
+              </TextBlock.Style>
+            </TextBlock>
+            <ItemsControl ItemsSource="{Binding CleanupItems}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate DataType="{x:Type vm:VpsCleanupItemViewModel}">
+                  <CheckBox IsChecked="{Binding IsChecked}" Margin="0,0,0,6" AutomationProperties.Name="{Binding AccessibleName}">
+                    <StackPanel>
+                      <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                      <TextBlock Text="{Binding DetailText}" Style="{StaticResource Hint}" />
+                    </StackPanel>
+                  </CheckBox>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <Button Content="{res:Text VpsHost_CleanupRun}" Command="{Binding RunCleanupCommand}" Style="{StaticResource PrimaryButton}"
+                    HorizontalAlignment="Left" Margin="0,6,0,0"
+                    Visibility="{Binding HasCleanupItems, Converter={StaticResource Visible}}" />
+            <TextBlock Text="{Binding CleanupStatus}" Style="{StaticResource Hint}" Margin="0,6,0,0" AutomationProperties.LiveSetting="Polite" />
+          </StackPanel>
+        </Border>
+
+        <!-- Trash: orphan server folders wait here before they are deleted -->
+        <Border Style="{StaticResource Card}" Visibility="{Binding HasTrash, Converter={StaticResource Visible}}">
+          <StackPanel>
+            <DockPanel Margin="0,0,0,6">
+              <Button DockPanel.Dock="Right" Content="{res:Text VpsHost_EmptyTrash}" Command="{Binding EmptyTrashCommand}" />
+              <TextBlock Text="{res:Text VpsHost_TrashLabel}" Style="{StaticResource SectionCaption}" VerticalAlignment="Center" />
+            </DockPanel>
+            <TextBlock Text="{res:Text VpsHost_TrashHint}" Style="{StaticResource Hint}" Margin="0,0,0,6" />
+            <ItemsControl ItemsSource="{Binding TrashItems}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate DataType="{x:Type vm:VpsTrashRowViewModel}">
+                  <DockPanel Margin="0,0,0,6" AutomationProperties.Name="{Binding AccessibleName}">
+                    <Button DockPanel.Dock="Right" Content="{res:Text VpsHost_Restore}" Margin="12,0,0,0"
+                            Command="{Binding DataContext.RestoreCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                            CommandParameter="{Binding}" />
+                    <StackPanel>
+                      <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                      <TextBlock Text="{Binding DetailText}" Style="{StaticResource Hint}" />
+                    </StackPanel>
+                  </DockPanel>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </StackPanel>
+        </Border>
+
         <!-- What WaNut keeps in ~/wanut -->
         <Border Style="{StaticResource Card}">
           <StackPanel>
