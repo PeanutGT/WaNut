@@ -41,6 +41,10 @@ public sealed record VpsStatus
     /// <summary>A bridge runs from ~/wanut/bridge as a plain process (no systemd service).</summary>
     public bool BridgeProcessRunning { get; init; }
 
+    /// <summary>Less than 10 % or 2 GB of the disk left: worlds and backups may soon fail to save.</summary>
+    public bool IsDiskLow => DiskTotalBytes > 0
+        && (DiskFreeBytes < HostInfo.MinFreeDiskBytes || DiskFreeBytes < DiskTotalBytes / 10);
+
     /// <summary>Everything WaNut keeps in ~/wanut.</summary>
     public long WaNutBytes => Servers.Sum(s => s.Bytes) + Folders.Sum(f => f.Bytes);
 }

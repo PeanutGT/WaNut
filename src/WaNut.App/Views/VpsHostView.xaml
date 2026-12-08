@@ -118,23 +118,34 @@
             <ItemsControl ItemsSource="{Binding ServerRows}">
               <ItemsControl.ItemTemplate>
                 <DataTemplate DataType="{x:Type vm:VpsServerRowViewModel}">
-                  <DockPanel Margin="0,0,0,6" AutomationProperties.Name="{Binding}">
-                    <TextBlock DockPanel.Dock="Right" Text="{Binding SizeText}" Style="{StaticResource MutedText}" Margin="12,0,0,0" />
-                    <TextBlock DockPanel.Dock="Right" Text="{Binding StateText}" Margin="12,0,0,0">
-                      <TextBlock.Style>
-                        <Style TargetType="TextBlock" BasedOn="{StaticResource MutedText}">
-                          <Style.Triggers>
-                            <DataTrigger Binding="{Binding IsRunning}" Value="True">
-                              <Setter Property="Foreground" Value="{DynamicResource AccentBrush}" />
-                            </DataTrigger>
-                            <DataTrigger Binding="{Binding IsOrphan}" Value="True">
-                              <Setter Property="Foreground" Value="{DynamicResource WarningTextBrush}" />
-                            </DataTrigger>
-                          </Style.Triggers>
-                        </Style>
-                      </TextBlock.Style>
-                    </TextBlock>
-                    <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                  <DockPanel Margin="0,0,0,6" AutomationProperties.Name="{Binding Name}">
+                    <!-- A server of this WaNut: start, stop and its Files tab right here -->
+                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Margin="12,0,0,0"
+                                Visibility="{Binding IsKnown, Converter={StaticResource Visible}}">
+                      <Button Content="{res:Text VpsHost_Start}" Command="{Binding Server.StartCommand}">
+                        <Button.Style>
+                          <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+                            <Style.Triggers>
+                              <DataTrigger Binding="{Binding Server.ShowsStop}" Value="True">
+                                <Setter Property="Visibility" Value="Collapsed" />
+                              </DataTrigger>
+                            </Style.Triggers>
+                          </Style>
+                        </Button.Style>
+                      </Button>
+                      <Button Content="{res:Text VpsHost_Stop}" Command="{Binding Server.StopCommand}"
+                              Visibility="{Binding Server.ShowsStop, Converter={StaticResource Visible}}" />
+                      <Button Content="{res:Text VpsHost_OpenFiles}" Margin="6,0,0,0"
+                              Command="{Binding DataContext.OpenFilesCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                              CommandParameter="{Binding}" />
+                    </StackPanel>
+                    <TextBlock DockPanel.Dock="Right" Text="{Binding SizeText}" Style="{StaticResource MutedText}" Margin="12,0,0,0"
+                               VerticalAlignment="Center" />
+                    <TextBlock DockPanel.Dock="Right" Text="{Binding Server.StatusText}" Margin="12,0,0,0" VerticalAlignment="Center"
+                               Style="{StaticResource MutedText}" Visibility="{Binding IsKnown, Converter={StaticResource Visible}}" />
+                    <TextBlock DockPanel.Dock="Right" Text="{Binding StateText}" Margin="12,0,0,0" VerticalAlignment="Center"
+                               Foreground="{DynamicResource WarningTextBrush}" Visibility="{Binding IsOrphan, Converter={StaticResource Visible}}" />
+                    <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
                   </DockPanel>
                 </DataTemplate>
               </ItemsControl.ItemTemplate>
@@ -236,7 +247,22 @@
             <TextBlock Text="{res:Text VpsHost_JavaLabel}" Style="{StaticResource SectionCaption}" />
             <TextBlock Text="{Binding JavaText}" TextWrapping="Wrap" Margin="0,0,0,12" />
             <TextBlock Text="{res:Text VpsHost_BridgeLabel}" Style="{StaticResource SectionCaption}" />
-            <TextBlock Text="{Binding BridgeText}" TextWrapping="Wrap" />
+            <TextBlock Text="{Binding BridgeText}" TextWrapping="Wrap" Margin="0,0,0,6" />
+            <ItemsControl ItemsSource="{Binding BridgeRows}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate DataType="{x:Type vm:VpsBridgeRowViewModel}">
+                  <DockPanel Margin="0,0,0,6" AutomationProperties.Name="{Binding}">
+                    <Button DockPanel.Dock="Right" Content="{res:Text VpsHost_RestartBridge}" Margin="12,0,0,0"
+                            Command="{Binding DataContext.RestartBridgeCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                            CommandParameter="{Binding}" />
+                    <TextBlock DockPanel.Dock="Right" Text="{Binding StateText}" Style="{StaticResource MutedText}" Margin="12,0,0,0"
+                               VerticalAlignment="Center" />
+                    <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                  </DockPanel>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <TextBlock Text="{Binding CleanupStatus}" Style="{StaticResource Hint}" AutomationProperties.LiveSetting="Polite" />
           </StackPanel>
         </Border>
       </StackPanel>

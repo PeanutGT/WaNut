@@ -46,6 +46,7 @@ public partial class MainWindow : Window
         {
             viewModel.StartPendingGuide();
             viewModel.ReconnectVpsServers();
+            viewModel.CheckVpsDisks();
         };
         // Signing out or shutting down must not wait for an answer to "keep running?".
         Application.Current.SessionEnding += (_, _) =>

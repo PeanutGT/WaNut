@@ -36,7 +36,7 @@ public sealed partial class VpsHostViewModel(VpsProfile profile, VpsConnector co
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(StatusText))]
-    [NotifyCanExecuteChangedFor(nameof(RunCleanupCommand), nameof(RestoreCommand), nameof(EmptyTrashCommand))]
+    [NotifyCanExecuteChangedFor(nameof(RunCleanupCommand), nameof(RestoreCommand), nameof(EmptyTrashCommand), nameof(RestartBridgeCommand))]
     private bool _isLoading;
 
     /// <summary>What the last clean-up, restore or automatic trash purge did; null when nothing happened.</summary>
@@ -57,7 +57,7 @@ public sealed partial class VpsHostViewModel(VpsProfile profile, VpsConnector co
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasStatus), nameof(StatusText), nameof(LatencyText), nameof(UptimeText), nameof(LoadText),
-        nameof(IsBusy), nameof(MemoryText), nameof(MemoryFraction), nameof(DiskText), nameof(DiskFraction), nameof(IsDiskLow),
+        nameof(IsBusy), nameof(MemoryText), nameof(MemoryFraction), nameof(DiskText), nameof(DiskFraction), nameof(IsDiskLow), nameof(DiskFreeText), nameof(LowDiskText),
         nameof(WaNutText), nameof(JavaText), nameof(BridgeText), nameof(HasOrphans))]
     private VpsStatus? _status;
 
@@ -100,8 +100,45 @@ public sealed partial class VpsHostViewModel(VpsProfile profile, VpsConnector co
     public double DiskFraction => Status is { DiskTotalBytes: > 0 } s ? (double)s.DiskUsedBytes / s.DiskTotalBytes : 0;
 
     /// <summary>Less than 10 % or 2 GB left, the same bar the low-disk banner will use.</summary>
-    public bool IsDiskLow => Status is { DiskTotalBytes: > 0 } s
-        && (s.DiskFreeBytes < HostInfo.MinFreeDiskBytes || s.DiskFreeBytes < s.DiskTotalBytes / 10);
+    /// <summary>Less than 10 % or 2 GB left, from the full status or the quick disk check at start.</summary>
+    public bool IsDiskLow => (Status ?? DiskCheck)?.IsDiskLow == true;
+
+    public string DiskFreeText => (Status ?? DiskCheck) is { } s ? ByteSize.Format(s.DiskFreeBytes) : Text.Get("VpsHost_Unknown");
+
+    public string LowDiskText => string.Format(CultureInfo.CurrentCulture, Text.Get("VpsHost_LowDiskBanner"), Name, DiskFreeText);
+
+    /// <summary>Only the disk line, read once when WaNut starts so a nearly full VPS shows up without opening its page.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsDiskLow), nameof(DiskFreeText), nameof(LowDiskText))]
+    private VpsStatus? _diskCheck;
+
+    /// <summary>The Discord bridge services on this VPS, each with a Restart button.</summary>
+    public ObservableCollection<VpsBridgeRowViewModel> BridgeRows { get; } = [];
+
+    /// <summary>
+    /// Reads the free disk space once, quietly: a failure leaves the page as it was, since nobody asked for this.
+    /// Skipped when the full status is already there.
+    /// </summary>
+    public async Task CheckDiskAsync()
+    {
+        if (Status is not null || IsLoading)
+        {
+            return;
+        }
+
+        try
+        {
+            using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(1));
+            await using var session = new VpsSession(connector, Profile);
+            var result = await session.RunAsync(VpsStatusProbe.DiskCommand, cancellationToken: timeout.Token);
+            DiskCheck = VpsStatusProbe.Parse(result.Output);
+        }
+        catch (Exception e) when (e is SshException or IOException or InvalidOperationException or OperationCanceledException
+            or System.Net.Sockets.SocketException or VpsUnreachableException or VpsLoginException or HostKeyException)
+        {
+            // The page says what is wrong once it is opened.
+        }
+    }
 
     public string WaNutText => Status is { } s ? ByteSize.Format(s.WaNutBytes) : Text.Get("VpsHost_Unknown");
 
@@ -168,6 +205,17 @@ public sealed partial class VpsHostViewModel(VpsProfile profile, VpsConnector co
     }
 
     private bool CanChangeTrash() => !IsLoading;
+
+    [RelayCommand(CanExecute = nameof(CanChangeTrash))]
+    private Task RestartBridgeAsync(VpsBridgeRowViewModel? row) => row is null ? Task.CompletedTask : RunAsync(async (session, token) =>
+    {
+        var result = await session.RunAsync(VpsBridgeControl.RestartCommand(row.Unit.Name), cancellationToken: token);
+        return string.Format(CultureInfo.CurrentCulture, Text.Get(result.ExitStatus == 0 ? "VpsHost_BridgeRestarted" : "VpsHost_BridgeRestartFailed"), row.Title);
+    });
+
+    /// <summary>Selects the server and opens its Files tab.</summary>
+    [RelayCommand]
+    private static void OpenFiles(VpsServerRowViewModel? row) => row?.Server?.RequestTab(ServerTab.Files);
 
     [RelayCommand(CanExecute = nameof(CanChangeTrash))]
     private Task RestoreAsync(VpsTrashRowViewModel? row) => row is null ? Task.CompletedTask : RunAsync(async (session, token) =>
@@ -302,6 +350,13 @@ public sealed partial class VpsHostViewModel(VpsProfile profile, VpsConnector co
             .Where(r => r.Bytes > 0)
             .OrderByDescending(r => r.Bytes)
             .ToList();
+        var names = servers().ToDictionary(s => s.Id, s => s.Name);
+        BridgeRows.Clear();
+        foreach (var unit in status.BridgeUnits.Where(u => VpsBridgeControl.IsBridgeUnit(u.Name)))
+        {
+            BridgeRows.Add(new VpsBridgeRowViewModel(unit, VpsBridgeControl.ServerIdOf(unit.Name) is { } id ? names.GetValueOrDefault(id) : null));
+        }
+
         var total = Math.Max(status.WaNutBytes, 1);
         FolderRows.Clear();
         foreach (var row in rows)
@@ -319,7 +374,7 @@ public sealed partial class VpsHostViewModel(VpsProfile profile, VpsConnector co
         ServerRows.Clear();
         foreach (var entry in VpsStatusProbe.ServerEntries(status, names))
         {
-            ServerRows.Add(new VpsServerRowViewModel(entry, mine.FirstOrDefault(s => s.Id == entry.Id)?.IsRunning == true));
+            ServerRows.Add(new VpsServerRowViewModel(entry, mine.FirstOrDefault(s => s.Id == entry.Id)));
         }
 
         OnPropertyChanged(nameof(HasOrphans));

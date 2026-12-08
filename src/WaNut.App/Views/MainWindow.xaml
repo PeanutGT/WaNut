@@ -149,6 +149,27 @@
           </StackPanel>
         </Border>
 
+        <!-- A VPS disk is almost full: say so and offer its clean-up. -->
+        <Border DockPanel.Dock="Bottom" DataContext="{Binding LowDiskVps}" Margin="0,12,0,0">
+          <Border.Style>
+            <Style TargetType="Border" BasedOn="{StaticResource WarningBanner}">
+              <Style.Triggers>
+                <DataTrigger Binding="{Binding}" Value="{x:Null}">
+                  <Setter Property="Visibility" Value="Collapsed" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding SidebarCollapsed, RelativeSource={RelativeSource AncestorType=Window}}" Value="True">
+                  <Setter Property="Visibility" Value="Collapsed" />
+                </DataTrigger>
+              </Style.Triggers>
+            </Style>
+          </Border.Style>
+          <StackPanel>
+            <TextBlock Text="{Binding LowDiskText}" TextWrapping="Wrap" MaxWidth="180" FontWeight="SemiBold" AutomationProperties.LiveSetting="Polite" />
+            <Button Content="{res:Text VpsHost_LowDiskClean}" Margin="0,6,0,0" HorizontalAlignment="Left"
+                    Command="{Binding DataContext.OpenLowDiskVpsCommand, RelativeSource={RelativeSource AncestorType=Window}}" />
+          </StackPanel>
+        </Border>
+
         <!-- The VPS machines from App settings; selecting one shows its page on the right. -->
         <DockPanel DockPanel.Dock="Bottom" Margin="0,12,0,0">
           <DockPanel.Style>

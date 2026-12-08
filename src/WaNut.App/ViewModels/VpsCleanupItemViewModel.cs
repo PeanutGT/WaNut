@@ -1,4 +1,3 @@
-using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using WaNut.App.Resources;
 using WaNut.Core.Remote.Manage;
@@ -16,7 +15,7 @@ public sealed partial class VpsCleanupItemViewModel(VpsCleanupItem item, string?
 
     /// <summary>The server's name where the item belongs to one in this WaNut (an upload or pack folder), else the folder name.</summary>
     public string Title => serverName is { } name && item.Kind is VpsCleanupKind.StaleUpload or VpsCleanupKind.PackHost
-        ? string.Format(CultureInfo.CurrentCulture, Text.Get("VpsHost_ItemOfServer"), name)
+        ? name
         : item.Name;
 
     public string DetailText => $"{Text.Get($"VpsHost_Kind_{item.Kind}")} · {ByteSize.Format(item.Bytes)}";
