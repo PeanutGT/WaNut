@@ -4449,12 +4449,6 @@ WaNut 仍然開著，你的伺服器也繼續執行。如果畫面看起來不�
   <data name="VpsHost_NoServers" xml:space="preserve">
     <value>這台 VPS 上還沒有伺服器資料夾。</value>
   </data>
-  <data name="VpsHost_ServerRunning" xml:space="preserve">
-    <value>執行中</value>
-  </data>
-  <data name="VpsHost_ServerStopped" xml:space="preserve">
-    <value>已停止</value>
-  </data>
   <data name="VpsHost_OrphanName" xml:space="preserve">
     <value>不明資料夾 {0}</value>
   </data>
@@ -4524,9 +4518,6 @@ WaNut 仍然開著，你的伺服器也繼續執行。如果畫面看起來不�
   <data name="VpsHost_CleanupSkipped" xml:space="preserve">
     <value>有 {0} 個因為內容改變或正在使用而跳過。</value>
   </data>
-  <data name="VpsHost_ItemOfServer" xml:space="preserve">
-    <value>{0}</value>
-  </data>
   <data name="VpsHost_Kind_OrphanServer" xml:space="preserve">
     <value>不明伺服器資料夾，移到回收桶</value>
   </data>
@@ -4571,5 +4562,35 @@ WaNut 仍然開著，你的伺服器也繼續執行。如果畫面看起來不�
   </data>
   <data name="VpsHost_TrashPurged" xml:space="preserve">
     <value>已從回收桶清掉 {0} 個放超過 7 天的資料夾（清出 {1}）。</value>
+  </data>
+  <data name="VpsHost_Start" xml:space="preserve">
+    <value>啟動</value>
+  </data>
+  <data name="VpsHost_Stop" xml:space="preserve">
+    <value>停止</value>
+  </data>
+  <data name="VpsHost_OpenFiles" xml:space="preserve">
+    <value>檔案</value>
+  </data>
+  <data name="VpsHost_RestartBridge" xml:space="preserve">
+    <value>重新啟動</value>
+  </data>
+  <data name="VpsHost_BridgeActive" xml:space="preserve">
+    <value>執行中</value>
+  </data>
+  <data name="VpsHost_BridgeInactive" xml:space="preserve">
+    <value>已停止</value>
+  </data>
+  <data name="VpsHost_BridgeRestarted" xml:space="preserve">
+    <value>已重新啟動 {0} 的橋接。</value>
+  </data>
+  <data name="VpsHost_BridgeRestartFailed" xml:space="preserve">
+    <value>沒辦法重新啟動 {0} 的橋接。VPS 帳號需要免密碼的 sudo 才能做這件事。</value>
+  </data>
+  <data name="VpsHost_LowDiskBanner" xml:space="preserve">
+    <value>{0} 的硬碟快滿了（剩 {1}）。</value>
+  </data>
+  <data name="VpsHost_LowDiskClean" xml:space="preserve">
+    <value>去清理</value>
   </data>
 </root>

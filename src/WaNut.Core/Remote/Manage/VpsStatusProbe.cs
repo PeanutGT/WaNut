@@ -27,6 +27,11 @@ public static class VpsStatusProbe
 
     public static string Command => $"sh -c '{Script}'";
 
+    /// <summary>Only the disk line, for the quick check behind the low-disk banner.</summary>
+    public const string DiskScript = "df -Pk \"$HOME\" 2>/dev/null | tail -n 1 | { read fs total used avail rest; echo \"disk=$total $used $avail\"; }";
+
+    public static string DiskCommand => $"sh -c '{DiskScript}'";
+
     /// <summary>Reads the status. The first command opens the connection, so the second one's time is the latency.</summary>
     public static async Task<VpsStatus> ReadAsync(IRemoteCommandRunner runner, CancellationToken cancellationToken = default)
     {

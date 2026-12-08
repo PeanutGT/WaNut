@@ -141,12 +141,43 @@ public sealed partial class MainViewModel : ObservableObject
             }
             else
             {
-                VpsHosts.Add(new VpsHostViewModel(profile, _vpsConnector, () => Servers, _dialogs));
+                var added = new VpsHostViewModel(profile, _vpsConnector, () => Servers, _dialogs);
+                added.PropertyChanged += OnVpsHostChanged;
+                VpsHosts.Add(added);
             }
         }
 
         SelectedVps = VpsHosts.FirstOrDefault(h => h.Id == selected);
+        foreach (var gone in existing.Values.Where(h => !VpsHosts.Contains(h)))
+        {
+            gone.PropertyChanged -= OnVpsHostChanged;
+        }
+
+        OnPropertyChanged(nameof(LowDiskVps));
     }
+
+    /// <summary>The first VPS whose disk is almost full, for the sidebar warning (decision 7A); null when none is.</summary>
+    public VpsHostViewModel? LowDiskVps => VpsHosts.FirstOrDefault(h => h.IsDiskLow);
+
+    private void OnVpsHostChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName is nameof(VpsHostViewModel.IsDiskLow) or nameof(VpsHostViewModel.DiskFreeText))
+        {
+            OnPropertyChanged(nameof(LowDiskVps));
+        }
+    }
+
+    /// <summary>Reads the free disk of every VPS that has a server of this WaNut once, so a nearly full one shows up.</summary>
+    public void CheckVpsDisks()
+    {
+        foreach (var host in VpsHosts.Where(h => Servers.Any(s => s.Metadata.VpsId == h.Id)))
+        {
+            _ = host.CheckDiskAsync();
+        }
+    }
+
+    [RelayCommand]
+    private void OpenLowDiskVps() => SelectedVps = LowDiskVps;
 
     [ObservableProperty]
     private bool _isShuttingDown;

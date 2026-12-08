@@ -4469,12 +4469,6 @@ WaNut shares it from this PC while the server runs. Windows will ask for adminis
   <data name="VpsHost_NoServers" xml:space="preserve">
     <value>No server folders on this VPS yet.</value>
   </data>
-  <data name="VpsHost_ServerRunning" xml:space="preserve">
-    <value>Running</value>
-  </data>
-  <data name="VpsHost_ServerStopped" xml:space="preserve">
-    <value>Stopped</value>
-  </data>
   <data name="VpsHost_OrphanName" xml:space="preserve">
     <value>Unknown folder {0}</value>
   </data>
@@ -4544,9 +4538,6 @@ WaNut shares it from this PC while the server runs. Windows will ask for adminis
   <data name="VpsHost_CleanupSkipped" xml:space="preserve">
     <value>{0} were skipped because they changed or were in use.</value>
   </data>
-  <data name="VpsHost_ItemOfServer" xml:space="preserve">
-    <value>{0}</value>
-  </data>
   <data name="VpsHost_Kind_OrphanServer" xml:space="preserve">
     <value>Unknown server folder, goes to the trash</value>
   </data>
@@ -4591,5 +4582,35 @@ WaNut shares it from this PC while the server runs. Windows will ask for adminis
   </data>
   <data name="VpsHost_TrashPurged" xml:space="preserve">
     <value>Emptied {0} folders from the trash that were there longer than 7 days ({1} freed).</value>
+  </data>
+  <data name="VpsHost_Start" xml:space="preserve">
+    <value>Start</value>
+  </data>
+  <data name="VpsHost_Stop" xml:space="preserve">
+    <value>Stop</value>
+  </data>
+  <data name="VpsHost_OpenFiles" xml:space="preserve">
+    <value>Files</value>
+  </data>
+  <data name="VpsHost_RestartBridge" xml:space="preserve">
+    <value>Restart</value>
+  </data>
+  <data name="VpsHost_BridgeActive" xml:space="preserve">
+    <value>Running</value>
+  </data>
+  <data name="VpsHost_BridgeInactive" xml:space="preserve">
+    <value>Stopped</value>
+  </data>
+  <data name="VpsHost_BridgeRestarted" xml:space="preserve">
+    <value>Restarted the bridge of {0}.</value>
+  </data>
+  <data name="VpsHost_BridgeRestartFailed" xml:space="preserve">
+    <value>Couldn't restart the bridge of {0}. The VPS account needs sudo without a password for this.</value>
+  </data>
+  <data name="VpsHost_LowDiskBanner" xml:space="preserve">
+    <value>The disk of {0} is almost full ({1} left).</value>
+  </data>
+  <data name="VpsHost_LowDiskClean" xml:space="preserve">
+    <value>Clean up</value>
   </data>
 </root>
