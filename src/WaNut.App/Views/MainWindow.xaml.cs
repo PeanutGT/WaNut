@@ -14,7 +14,7 @@ public partial class MainWindow : Window
     /// <summary>True while the server list is folded to a narrow strip of status dots and initials.</summary>
     public static readonly DependencyProperty SidebarCollapsedProperty = DependencyProperty.Register(
         nameof(SidebarCollapsed), typeof(bool), typeof(MainWindow),
-        new PropertyMetadata(false, (d, e) => ((MainWindow)d).SidebarColumn.Width = new GridLength((bool)e.NewValue ? 72 : 230)));
+        new PropertyMetadata(false, (d, e) => ((MainWindow)d).SidebarColumn.Width = new GridLength((bool)e.NewValue ? 74 : 230)));
 
     public bool SidebarCollapsed
     {

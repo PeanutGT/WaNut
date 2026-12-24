@@ -47,6 +47,26 @@
         </DataTrigger>
       </Style.Triggers>
     </Style>
+
+    <!-- Folded sidebar: the first letter in a tile as big as a server icon. -->
+    <Style x:Key="InitialTile" TargetType="Border">
+      <Setter Property="Width" Value="36" />
+      <Setter Property="Height" Value="36" />
+      <Setter Property="Background" Value="{DynamicResource CardBrush}" />
+      <Setter Property="CornerRadius" Value="{StaticResource ControlRadius}" />
+      <Setter Property="Visibility" Value="Collapsed" />
+      <Style.Triggers>
+        <DataTrigger Binding="{Binding SidebarCollapsed, RelativeSource={RelativeSource AncestorType=Window}}" Value="True">
+          <Setter Property="Visibility" Value="Visible" />
+        </DataTrigger>
+      </Style.Triggers>
+    </Style>
+    <Style x:Key="InitialText" TargetType="TextBlock">
+      <Setter Property="FontWeight" Value="Bold" />
+      <Setter Property="FontSize" Value="{StaticResource FontSubheading}" />
+      <Setter Property="HorizontalAlignment" Value="Center" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
   </Window.Resources>
 
   <Grid>
@@ -94,12 +114,13 @@
           </TextBlock.Style>
         </TextBlock>
 
-        <Button x:Name="AppSettingsButton" DockPanel.Dock="Bottom" Content="{res:Text AppSettings_Title}"
+        <Button x:Name="AppSettingsButton" DockPanel.Dock="Bottom"
                 Command="{Binding OpenAppSettingsCommand}"
                 ToolTip="{res:Text AppSettings_Title}" AutomationProperties.Name="{res:Text AppSettings_Title}"
                 HorizontalAlignment="Stretch" Margin="0,6,0,0">
           <Button.Style>
             <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+              <Setter Property="Content" Value="{res:Text AppSettings_Title}" />
               <Style.Triggers>
                 <DataTrigger Binding="{Binding SidebarCollapsed, RelativeSource={RelativeSource AncestorType=Window}}" Value="True">
                   <Setter Property="Content" Value="⚙" />
@@ -198,23 +219,19 @@
               <Style TargetType="ListBoxItem" BasedOn="{StaticResource {x:Type ListBoxItem}}">
                 <Setter Property="AutomationProperties.Name" Value="{Binding Name}" />
                 <Setter Property="AutomationProperties.ItemStatus" Value="{Binding StatusText}" />
+                <Style.Triggers>
+                  <DataTrigger Binding="{Binding SidebarCollapsed, RelativeSource={RelativeSource AncestorType=Window}}" Value="True">
+                    <Setter Property="Padding" Value="6" />
+                  </DataTrigger>
+                </Style.Triggers>
               </Style>
             </ListBox.ItemContainerStyle>
             <ListBox.ItemTemplate>
               <DataTemplate>
                 <Grid ToolTip="{Binding Address}">
-                  <TextBlock Text="{Binding Initial}" FontWeight="Bold" FontSize="{StaticResource FontSubheading}"
-                             VerticalAlignment="Center" Visibility="Collapsed">
-                    <TextBlock.Style>
-                      <Style TargetType="TextBlock">
-                        <Style.Triggers>
-                          <DataTrigger Binding="{Binding SidebarCollapsed, RelativeSource={RelativeSource AncestorType=Window}}" Value="True">
-                            <Setter Property="Visibility" Value="Visible" />
-                          </DataTrigger>
-                        </Style.Triggers>
-                      </Style>
-                    </TextBlock.Style>
-                  </TextBlock>
+                  <Border Style="{StaticResource InitialTile}">
+                    <TextBlock Text="{Binding Initial}" Style="{StaticResource InitialText}" />
+                  </Border>
                   <StackPanel>
                     <StackPanel.Style>
                       <Style TargetType="StackPanel">
@@ -264,6 +281,11 @@
               <!-- Screen readers read the server name instead of the raw record text. -->
               <Setter Property="AutomationProperties.Name" Value="{Binding Name}" />
               <Setter Property="AutomationProperties.ItemStatus" Value="{Binding StatusText}" />
+              <Style.Triggers>
+                <DataTrigger Binding="{Binding SidebarCollapsed, RelativeSource={RelativeSource AncestorType=Window}}" Value="True">
+                  <Setter Property="Padding" Value="6" />
+                </DataTrigger>
+              </Style.Triggers>
             </Style>
           </ListBox.ItemContainerStyle>
           <ListBox.ItemTemplate>
@@ -304,22 +326,18 @@
                       </Style>
                     </Image.Style>
                   </Image>
-                  <TextBlock DockPanel.Dock="Left" Text="{Binding Initial}" FontWeight="Bold" FontSize="{StaticResource FontSubheading}"
-                             VerticalAlignment="Center" Visibility="Collapsed">
-                    <TextBlock.Style>
-                      <Style TargetType="TextBlock">
+                  <Border DockPanel.Dock="Left">
+                    <Border.Style>
+                      <Style TargetType="Border" BasedOn="{StaticResource InitialTile}">
                         <Style.Triggers>
-                          <MultiDataTrigger>
-                            <MultiDataTrigger.Conditions>
-                              <Condition Binding="{Binding SidebarCollapsed, RelativeSource={RelativeSource AncestorType=Window}}" Value="True" />
-                              <Condition Binding="{Binding HasIcon}" Value="False" />
-                            </MultiDataTrigger.Conditions>
-                            <Setter Property="Visibility" Value="Visible" />
-                          </MultiDataTrigger>
+                          <DataTrigger Binding="{Binding HasIcon}" Value="True">
+                            <Setter Property="Visibility" Value="Collapsed" />
+                          </DataTrigger>
                         </Style.Triggers>
                       </Style>
-                    </TextBlock.Style>
-                  </TextBlock>
+                    </Border.Style>
+                    <TextBlock Text="{Binding Initial}" Style="{StaticResource InitialText}" />
+                  </Border>
                   <StackPanel>
                     <StackPanel.Style>
                       <Style TargetType="StackPanel">
@@ -338,9 +356,10 @@
                     </TextBlock>
                   </StackPanel>
                 </DockPanel>
-                <Ellipse Grid.Column="1" Margin="24,0,0,0" HorizontalAlignment="Left" VerticalAlignment="Bottom" Visibility="Collapsed">
+                <Ellipse Grid.Column="1" HorizontalAlignment="Right" VerticalAlignment="Bottom">
                   <Ellipse.Style>
                     <Style TargetType="Ellipse" BasedOn="{StaticResource StatusDot}">
+                      <Setter Property="Visibility" Value="Collapsed" />
                       <Style.Triggers>
                         <DataTrigger Binding="{Binding SidebarCollapsed, RelativeSource={RelativeSource AncestorType=Window}}" Value="True">
                           <Setter Property="Visibility" Value="Visible" />

@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.RegularExpressions;
+using System.Xml.Linq;
 
 namespace WaNut.Core.Tests.Xaml;
 
@@ -24,6 +25,7 @@ public partial class DesignRulesTests
         ["color"] = [],
         ["spacing"] = [],
         ["text size"] = [],
+        ["value a trigger can't change"] = [],
         ["pixel art size"] = [],
     };
 
@@ -55,6 +57,28 @@ public partial class DesignRulesTests
         AssertRule("pixel art size", xaml => PixelArtElement().Matches(xaml)
             .Select(m => m.Value)
             .Where(tag => Size().Matches(tag).Any(s => !PixelArtSizes.Contains(s.Groups[1].Value))));
+    }
+
+    [Fact]
+    public void StyleTriggers_AreNotBlockedByLocalValues()
+    {
+        // A value written on the element wins over its style, so a trigger that sets the same property never shows.
+        AssertRule("value a trigger can't change", xaml => XDocument.Parse(xaml).Descendants()
+            .SelectMany(e => e.Elements(e.Name + ".Style")
+                .Descendants(e.Name.Namespace + "Setter")
+                .Where(s => s.Attribute("TargetName") is null)
+                .Select(s => s.Attribute("Property")?.Value)
+                .Where(p => p is not null && LocalValue(e, p) is not null)
+                .Select(p => $"<{e.Name.LocalName} {p}=\"{LocalValue(e, p!)}\">")));
+    }
+
+    /// <summary>The value written on the element, also for "behaviors:Surface.HoverBrush".</summary>
+    private static string? LocalValue(XElement element, string property)
+    {
+        var parts = property.Split(':');
+        return parts.Length == 1
+            ? element.Attribute(property)?.Value
+            : element.Attribute(element.GetNamespaceOfPrefix(parts[0])! + parts[1])?.Value;
     }
 
     private static void AssertRule(string rule, Func<string, IEnumerable<string>> violations)
