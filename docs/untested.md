@@ -315,7 +315,8 @@ Bot 設定（之後 Phase 4 畫面要帶使用者做）：
 - 機器人狀態列顯示「x / y online」，伺服器關掉後變「Server offline」。
 - 伺服器重開（`latest.log` 被改名、建新檔）：橋接不用重開，新檔的訊息照常轉。
 - 關掉伺服器再開：RCON 自動重連，不用重開橋接。
-- 拔網路幾分鐘再接上：Discord 自動重連（Resume），期間的遊戲訊息之後補送（佇列最多 500 行）。
+- 拔網路幾分鐘再接上：Discord 自動重連（Resume），期間的遊戲訊息之後補送（佇列最多 500 行）。日誌只寫一次「Cannot reach Discord」，恢復後寫「Discord can be reached again」。
+- 橋接開著時多人陸續進出：每次加入、離開都各有一則通知，不漏也不重複（伺服器名單比 log 早更新時以 log 為準）。
 - Discord 開發者後台沒開 Message Content Intent 時：日誌寫出要去哪裡打開，遊戲到 Discord 仍正常。
 - 接上真的 bot 後在 Linux VPS 上量 RSS（目標 30 MB 以內）。
 
