@@ -77,6 +77,17 @@ public sealed class PlayerRoster
         }
     }
 
+    public bool AnyoneOnline
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return _logged.ContainsValue(true) || _listed.Any(IsIn);
+            }
+        }
+    }
+
     public bool MayBeOnline(string name)
     {
         lock (_gate)

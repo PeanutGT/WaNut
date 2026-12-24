@@ -25,6 +25,9 @@ public sealed class BridgeEngine(BridgeConfig config, HttpClient http, BridgeLog
     /// <summary>How long after the first crash line the log is read for the cause.</summary>
     public static readonly TimeSpan CrashSettleTime = TimeSpan.FromSeconds(3);
 
+    /// <summary>For the last edit of the status board; shorter than the 5 seconds a deployer waits before it kills the bridge.</summary>
+    public static readonly TimeSpan BoardGoodbyeTime = TimeSpan.FromSeconds(3);
+
     private RconLink? _rcon;
     private DiscordGateway? _gateway;
 
@@ -66,23 +69,23 @@ public sealed class BridgeEngine(BridgeConfig config, HttpClient http, BridgeLog
                 }
             });
         };
-        using var statusKick = new SemaphoreSlim(0, 1);
+        var statusKick = new Signal();
+        StatusBoard? board = null;
         void Kick()
         {
-            if (statusKick.CurrentCount == 0)
-            {
-                try
-                {
-                    statusKick.Release();
-                }
-                catch (SemaphoreFullException)
-                {
-                    // Already kicked.
-                }
-            }
+            statusKick.Set();
+            board?.Refresh();
         }
 
-        rcon.ConnectionChanged += _ => Kick();
+        rcon.ConnectionChanged += connected =>
+        {
+            if (connected)
+            {
+                relay.OnRconConnected();
+            }
+
+            Kick();
+        };
         var gateway = _gateway = string.IsNullOrWhiteSpace(config.BotToken) ? null : new DiscordGateway(config.BotToken, log);
         var gatewayRun = Task.CompletedTask;
         var tasks = new List<Task>
@@ -106,7 +109,7 @@ public sealed class BridgeEngine(BridgeConfig config, HttpClient http, BridgeLog
                 return Task.CompletedTask;
             };
             var idleBoard = ulong.TryParse(config.ChannelId, NumberStyles.None, CultureInfo.InvariantCulture, out var channel);
-            var board = new StatusBoard(
+            var statusBoard = board = new StatusBoard(
                 rest,
                 config.Filters.StatusBoard && idleBoard ? channel : null,
                 relay,
@@ -116,7 +119,7 @@ public sealed class BridgeEngine(BridgeConfig config, HttpClient http, BridgeLog
             // REST calls and RCON can be slow; off the Gateway's read loop so heartbeats keep being answered.
             gateway.CommandReceived += command =>
             {
-                _ = Task.Run(() => AnswerCommandAsync(relay, rest, board, command, stop.Token), stop.Token);
+                _ = Task.Run(() => AnswerCommandAsync(relay, rest, statusBoard, command, stop.Token), stop.Token);
                 return Task.CompletedTask;
             };
             gateway.Ready += applicationId =>
@@ -133,7 +136,7 @@ public sealed class BridgeEngine(BridgeConfig config, HttpClient http, BridgeLog
             // Not in the list WhenAny watches: a refused token ends only Discord to game, not the whole bridge.
             gatewayRun = gateway.RunAsync(stop.Token);
 
-            tasks.Add(board.RunAsync(stop.Token));
+            tasks.Add(statusBoard.RunAsync(stop.Token));
         }
         else
         {
@@ -155,6 +158,12 @@ public sealed class BridgeEngine(BridgeConfig config, HttpClient http, BridgeLog
             catch (OperationCanceledException)
             {
                 // Stopping.
+            }
+
+            if (board is not null)
+            {
+                using var limit = new CancellationTokenSource(BoardGoodbyeTime);
+                await board.MarkStoppedAsync(limit.Token).ConfigureAwait(false);
             }
         }
     }
@@ -229,14 +238,14 @@ public sealed class BridgeEngine(BridgeConfig config, HttpClient http, BridgeLog
     private async Task FollowLogAsync(BridgeRelay relay, RconLink rcon, Action kick, CancellationToken cancellationToken)
     {
         var reader = new LogTailReader(config.LogFile);
-        await foreach (var line in reader.ReadLinesAsync(cancellationToken: cancellationToken).ConfigureAwait(false))
+        TimeSpan PollInterval() => relay.Roster.AnyoneOnline ? LogTailReader.FastPollInterval : LogTailReader.DefaultPollInterval;
+        await foreach (var line in reader.ReadLinesAsync(PollInterval, cancellationToken).ConfigureAwait(false))
         {
             switch (relay.OnLogLine(line)?.Kind)
             {
                 case GameEventKind.ServerStarted:
-                    // RCON opens with the server; connect now rather than after the backoff wait.
+                    // RCON opens with the server; connect now rather than after the backoff wait. Being connected kicks.
                     rcon.Wake();
-                    kick();
                     break;
                 case GameEventKind.Joined or GameEventKind.Left or GameEventKind.ServerStopping:
                     kick();
@@ -245,7 +254,7 @@ public sealed class BridgeEngine(BridgeConfig config, HttpClient http, BridgeLog
         }
     }
 
-    private async Task StatusLoopAsync(BridgeRelay relay, RconLink rcon, DiscordGateway? gateway, SemaphoreSlim kick, CancellationToken cancellationToken)
+    private async Task StatusLoopAsync(BridgeRelay relay, RconLink rcon, DiscordGateway? gateway, Signal kick, CancellationToken cancellationToken)
     {
         string? shown = null;
         var lastTrim = Environment.TickCount64;
@@ -253,7 +262,7 @@ public sealed class BridgeEngine(BridgeConfig config, HttpClient http, BridgeLog
         {
             var list = rcon.IsConnected ? await relay.RefreshPlayersAsync(cancellationToken).ConfigureAwait(false) : null;
             var presence = list is not null ? relay.Texts.Presence(list)
-                : rcon.IsConnected ? relay.Texts.PresenceOnline
+                : rcon.IsConnected && !relay.IsStopping ? relay.Texts.PresenceOnline
                 : relay.Texts.PresenceOffline;
 
             if (gateway is { IsConnected: true } && config.Filters.OnlineCountStatus && presence != shown)

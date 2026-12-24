@@ -123,6 +123,32 @@ public sealed class LogTailReaderTests : IDisposable
         File.Move(LogPath, Path.Combine(_folder, "old.log"));
     }
 
+    [Fact]
+    public async Task ReadLinesAsync_PaceChangesWhileReading_IsAskedAfterEveryPoll()
+    {
+        File.WriteAllText(LogPath, "old\n");
+        var asked = 0;
+        using var stop = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+
+        TimeSpan Pace()
+        {
+            if (++asked == 3)
+            {
+                File.AppendAllText(LogPath, "new\n");
+            }
+
+            return TimeSpan.FromMilliseconds(1);
+        }
+
+        await foreach (var line in new LogTailReader(LogPath).ReadLinesAsync(Pace, stop.Token))
+        {
+            Assert.Equal("new", line);
+            break;
+        }
+
+        Assert.Equal(3, asked);
+    }
+
     private async Task AppendBytesAsync(byte[] bytes)
     {
         await using var stream = new FileStream(LogPath, FileMode.Append, FileAccess.Write, FileShare.ReadWrite);

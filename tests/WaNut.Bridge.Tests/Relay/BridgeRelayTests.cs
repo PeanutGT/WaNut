@@ -126,6 +126,35 @@ public sealed class BridgeRelayTests
     }
 
     [Fact]
+    public async Task RefreshPlayersAsync_WhileTheServerStops_CountsAsOfflineUntilANewConnectionAnswers()
+    {
+        var relay = NewRelay(new BridgeConfig(), new FakeRcon(_ => "There are 1 of a max of 20 players online: Steve"));
+        Assert.NotNull(await relay.RefreshPlayersAsync(CancellationToken.None));
+
+        relay.OnLogLine(Prefix + "Stopping server");
+        Assert.True(relay.IsStopping);
+        Assert.Null(await relay.RefreshPlayersAsync(CancellationToken.None));
+        Assert.Null((await relay.CollectBoardAsync(CancellationToken.None)).Players);
+
+        relay.OnRconConnected();
+        Assert.NotNull(await relay.RefreshPlayersAsync(CancellationToken.None));
+        Assert.False(relay.IsStopping);
+    }
+
+    [Fact]
+    public async Task Roster_AnyoneOnline_FollowsTheListAndTheLog()
+    {
+        var relay = NewRelay(new BridgeConfig(), new FakeRcon(_ => "There are 1 of a max of 20 players online: .Alex"));
+        Assert.False(relay.Roster.AnyoneOnline);
+        await relay.RefreshPlayersAsync(CancellationToken.None);
+        Assert.True(relay.Roster.AnyoneOnline);
+        relay.OnLogLine(Prefix + ".Alex left the game");
+        Assert.False(relay.Roster.AnyoneOnline);
+        relay.OnLogLine(Prefix + "Steve joined the game");
+        Assert.True(relay.Roster.AnyoneOnline);
+    }
+
+    [Fact]
     public async Task RefreshPlayersAsync_NamesNotAllReadable_KeepsLettingDeathsThrough()
     {
         var relay = NewRelay(new BridgeConfig(), new FakeRcon(_ => "There are 1 of a max of 20 players online: [Admin] Steve"));
