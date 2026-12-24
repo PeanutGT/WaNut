@@ -18,15 +18,16 @@ public static class GuideTour
     public static readonly IReadOnlyList<GuideStop> Tabs =
     [
         new("StartStop", GuideTarget.StartStop, "starting"),
-        new("Console", GuideTarget.Tab, "online", 0),
+        new("Overview", GuideTarget.Tab, "online", 0),
         new("Players", GuideTarget.Tab, "no-players", 1),
-        new("Game", GuideTarget.Tab, "stopped", 2),
-        new("Server", GuideTarget.Tab, "saving", 3),
-        new("Backups", GuideTarget.Tab, "backup-done", 4),
+        new("Backups", GuideTarget.Tab, "backup-done", 2),
+        new("Connect", GuideTarget.Tab, "friends", 3),
+        new("Game", GuideTarget.Tab, "stopped", 4),
         new("Mods", GuideTarget.Tab, "type-modpack", 5),
         new("Packs", GuideTarget.Tab, "downloading", 6),
-        new("Connect", GuideTarget.Tab, "friends", 7),
-        new("Performance", GuideTarget.Tab, "perf-calm", 8),
+        new("Console", GuideTarget.Tab, "online", 7),
+        new("Server", GuideTarget.Tab, "saving", 8),
+        new("Performance", GuideTarget.Tab, "perf-calm", 9),
     ];
 
     /// <summary>Ends the intro when there is no server yet: the tabs part follows the first one.</summary>

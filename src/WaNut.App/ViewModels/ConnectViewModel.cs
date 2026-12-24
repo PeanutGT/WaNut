@@ -132,6 +132,15 @@ public sealed partial class ConnectViewModel : ObservableObject
 
     public bool HasAddresses => Addresses.Count > 0;
 
+    /// <summary>The address that reaches the most friends, for the header and the Overview tab; null when there is none.</summary>
+    public ConnectAddressViewModel? BestAddress => ShareAddress.Pick(Addresses, a => a.Kind);
+
+    /// <summary>True for a moment after an address was copied, for the check mark on the header's copy button.</summary>
+    [ObservableProperty]
+    private bool _justCopied;
+
+    private int _copies;
+
     /// <summary>The server runs on one of the user's VPS hosts: friends use its address, and this PC's network doesn't matter.</summary>
     public bool RunsOnVps => _server.Metadata.VpsId is not null;
 
@@ -245,11 +254,24 @@ public sealed partial class ConnectViewModel : ObservableObject
         {
             ErrorText = null;
             CopiedText = string.Format(Text.Get("Connect_Copied"), address.Endpoint);
+            _ = ShowJustCopiedAsync();
         }
         else
         {
             CopiedText = null;
             ErrorText = Text.Get("Connect_CopyFailed");
+        }
+    }
+
+    private async Task ShowJustCopiedAsync()
+    {
+        // Copying again keeps the check mark for the full time.
+        var copy = ++_copies;
+        JustCopied = true;
+        await Task.Delay(TimeSpan.FromSeconds(2));
+        if (copy == _copies)
+        {
+            JustCopied = false;
         }
     }
 
@@ -677,6 +699,20 @@ public sealed partial class ConnectViewModel : ObservableObject
         }
     }
 
+    /// <summary>The Overview tab or the header shows the address: look again, without the Connect tab's firewall check.</summary>
+    internal void RefreshShareAddress()
+    {
+        CopiedText = null;
+        ErrorText = null;
+        LoadAddresses();
+    }
+
+    private void OnAddressesChanged()
+    {
+        OnPropertyChanged(nameof(HasAddresses));
+        OnPropertyChanged(nameof(BestAddress));
+    }
+
     private void LoadAddresses()
     {
         var port = LoadPort();
@@ -688,7 +724,7 @@ public sealed partial class ConnectViewModel : ObservableObject
                 Addresses.Add(new ConnectAddressViewModel(AdapterKind.Vps, vps.Endpoint(port)));
             }
 
-            OnPropertyChanged(nameof(HasAddresses));
+            OnAddressesChanged();
             return;
         }
 
@@ -714,7 +750,7 @@ public sealed partial class ConnectViewModel : ObservableObject
             Addresses.Add(new ConnectAddressViewModel(AdapterKind.Playit, tunnel));
         }
 
-        OnPropertyChanged(nameof(HasAddresses));
+        OnAddressesChanged();
     }
 
     private async Task CheckFirewallAsync(bool keepMessage = false)

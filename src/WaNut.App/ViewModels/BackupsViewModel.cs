@@ -167,9 +167,18 @@ public sealed partial class BackupsViewModel : ObservableObject
             return;
         }
 
-        ErrorText = null;
-        DoneText = null;
+        ClearMessages();
         Reload();
+    }
+
+    /// <summary>Drops the last result, unless work is still going on.</summary>
+    internal void ClearMessages()
+    {
+        if (!IsWorking)
+        {
+            ErrorText = null;
+            DoneText = null;
+        }
     }
 
     internal void OnServerStatusChanged()

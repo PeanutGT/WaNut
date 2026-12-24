@@ -109,6 +109,7 @@ public sealed partial class MainViewModel : ObservableObject
         if (value is not null)
         {
             SelectedVps = null;
+            value.Overview.OnShown();
         }
     }
 

@@ -1432,9 +1432,6 @@ WaNut 仍然開著，你的伺服器也繼續執行。如果畫面看起來不�
     <value>「{0}」已刪除。世界保留在：
 {1}</value>
   </data>
-  <data name="Server_Usage" xml:space="preserve">
-    <value>記憶體 {0:0.0} GB（RAM 設定 {1:0.#} GB）· CPU {2:0}%</value>
-  </data>
   <data name="Duplicate_Section" xml:space="preserve">
     <value>複製這個伺服器</value>
   </data>
@@ -4627,5 +4624,89 @@ WaNut 仍然開著，你的伺服器也繼續執行。如果畫面看起來不�
   </data>
   <data name="Backups_DeleteFailed" xml:space="preserve">
     <value>無法刪除這個備份：{0}</value>
+  </data>
+  <data name="Server_TabOverview" xml:space="preserve">
+    <value>總覽</value>
+  </data>
+  <data name="Main_TabsDaily" xml:space="preserve">
+    <value>日常</value>
+  </data>
+  <data name="Main_TabsContent" xml:space="preserve">
+    <value>內容</value>
+  </data>
+  <data name="Main_TabsAdvanced" xml:space="preserve">
+    <value>進階</value>
+  </data>
+  <data name="Overview_ShareAddress" xml:space="preserve">
+    <value>把這個位址傳給朋友</value>
+  </data>
+  <data name="Overview_NoAddress" xml:space="preserve">
+    <value>還沒有位址</value>
+  </data>
+  <data name="Overview_NoAddressHint" xml:space="preserve">
+    <value>請先讓這台電腦連上網路，再打開這個分頁。</value>
+  </data>
+  <data name="Overview_Players" xml:space="preserve">
+    <value>線上玩家</value>
+  </data>
+  <data name="Overview_NoPlayers" xml:space="preserve">
+    <value>現在沒有人在線上。</value>
+  </data>
+  <data name="Overview_MorePlayers" xml:space="preserve">
+    <value>還有 {0} 人</value>
+  </data>
+  <data name="Overview_HeaderPlayers" xml:space="preserve">
+    <value>{0} / {1} 位玩家</value>
+  </data>
+  <data name="Overview_Backup" xml:space="preserve">
+    <value>世界備份</value>
+  </data>
+  <data name="Overview_LastBackup" xml:space="preserve">
+    <value>最近一次</value>
+  </data>
+  <data name="Overview_NoBackup" xml:space="preserve">
+    <value>還沒有備份</value>
+  </data>
+  <data name="Overview_Today" xml:space="preserve">
+    <value>今天 {0}</value>
+  </data>
+  <data name="Overview_Yesterday" xml:space="preserve">
+    <value>昨天 {0}</value>
+  </data>
+  <data name="Overview_NoPerformance" xml:space="preserve">
+    <value>伺服器開著時會顯示。</value>
+  </data>
+  <data name="Overview_Activity" xml:space="preserve">
+    <value>最近動態</value>
+  </data>
+  <data name="Overview_NoActivity" xml:space="preserve">
+    <value>WaNut 開啟後還沒有新動態。</value>
+  </data>
+  <data name="Overview_Event_Online" xml:space="preserve">
+    <value>伺服器上線了</value>
+  </data>
+  <data name="Overview_Event_Stopped" xml:space="preserve">
+    <value>伺服器已停止</value>
+  </data>
+  <data name="Overview_Event_Crashed" xml:space="preserve">
+    <value>伺服器當掉了</value>
+  </data>
+  <data name="Overview_Event_Restarting" xml:space="preserve">
+    <value>正在重新啟動伺服器</value>
+  </data>
+  <data name="Overview_Event_BackupDone" xml:space="preserve">
+    <value>備份完成</value>
+  </data>
+  <data name="Overview_Event_PlayerJoined" xml:space="preserve">
+    <value>{0} 加入了伺服器</value>
+  </data>
+  <data name="Overview_Event_PlayerLeft" xml:space="preserve">
+    <value>{0} 離開了伺服器</value>
+  </data>
+  <data name="Guide_OverviewTitle" xml:space="preserve">
+    <value>總覽</value>
+  </data>
+  <data name="Guide_OverviewText" xml:space="preserve">
+    <value>重點都在這一頁：給朋友的位址、誰在線上、最近一次備份，還有伺服器順不順。</value>
   </data>
 </root>

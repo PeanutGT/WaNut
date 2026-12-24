@@ -71,6 +71,10 @@ public partial class MainWindow : Window
         _viewModel.AppSettings.SidebarCollapsed = SidebarCollapsed;
     }
 
+    // The address gives way first when the window is narrow, so the server's name stays readable.
+    private void OnHeaderSizeChanged(object sender, SizeChangedEventArgs e) =>
+        HeaderAddress.Visibility = e.NewSize.Width >= 620 ? Visibility.Visible : Visibility.Collapsed;
+
     private void OnServerTabChanged(object sender, SelectionChangedEventArgs e)
     {
         if (!ReferenceEquals(e.OriginalSource, ServerTabs) || _revertingTab)
@@ -203,7 +207,7 @@ public partial class MainWindow : Window
                 ServerTabs.SelectedIndex = stop.TabIndex;
                 return ServerTabs.Items[stop.TabIndex] as TabItem;
             default:
-                // Back on the console once the tour has walked through the tabs.
+                // Back on the overview once the tour has walked through the tabs.
                 ServerTabs.SelectedIndex = 0;
                 return null;
         }

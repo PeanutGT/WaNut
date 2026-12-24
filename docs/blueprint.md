@@ -138,11 +138,12 @@ Users pick server type and version from dropdowns, fetched from official APIs:
 * **Mascot (decision 16):** the peanut appears often: empty states, Starting/Saving, success messages. Never in error messages or Advanced mode sections. This replaces "mascot sparingly" in the design notes.
 * **"More settings" (decision 15):** each settings page shows the common items first and the rest under an expander, e.g. the `server.properties` editor shows gamemode, difficulty and PvP first.
 * **Advanced mode (decision 15):** a switch in app settings. Items marked advanced-only are hidden until it is on. Phase 1 item: custom JVM arguments per server, added after WaNut's own flags.
-* **Tabs first, then tiers (confirmed by Peanut, `product/feature-tiers.md` v2):** each server has the tabs Console, Players, Game settings, Server, Backups, Mods and Connect; App settings is its own window. Inside each tab, items are always visible, under "More settings", or Advanced mode only. "Common" means "you meet it when playing with friends", not "simple".
+* **Tabs first, then tiers (confirmed by Peanut, `product/feature-tiers.md` v2):** each server opens on Overview, and its tabs are grouped: Everyday (Overview, Players, Backups, Connect), Content (Game settings, Mods, Packs), Advanced (Console, Server, Performance, Discord, Files on a VPS); App settings is its own window. Inside each tab, items are always visible, under "More settings", or Advanced mode only. "Common" means "you meet it when playing with friends", not "simple".
 
 | Tab | Always visible | More settings | Advanced mode |
 | :-- | :-- | :-- | :-- |
-| Top bar | Start/Stop, status, memory and CPU while running, Open folder | | Force close |
+| Top bar | Start/Stop, status, players online, the best address for friends with one-click copy | | Force close |
+| Overview | Address and invite, players online, last backup and Back up now, memory and CPU, recent activity (while WaNut is open) | | |
 | Console | Console, command box | | Log detail level |
 | Players | Online players with faces and a ⋯ menu (kick, ban, OP, whitelist), whitelist switch and list, OP list, ban list with Unban | Players who joined before (from `usercache.json`), with the same ⋯ menu minus kick | |
 | Game settings | Gamemode, difficulty, PvP, max players, MOTD, keepInventory | View/simulation distance, spawn protection, command blocks, flight, mob spawning, hardcore, seed (before the world exists) | Raw `server.properties` editor |

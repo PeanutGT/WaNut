@@ -423,8 +423,8 @@
           </Style>
         </DockPanel.Style>
 
-        <!-- Header: name, details, status and Start/Stop -->
-        <Grid DockPanel.Dock="Top" Margin="0,0,0,18">
+        <!-- Header: name, details, status, players, address and Start/Stop -->
+        <Grid DockPanel.Dock="Top" Margin="0,0,0,18" SizeChanged="OnHeaderSizeChanged">
           <Grid.ColumnDefinitions>
             <ColumnDefinition Width="*" />
             <ColumnDefinition Width="Auto" />
@@ -434,30 +434,17 @@
                    Visibility="{Binding HasIcon, Converter={StaticResource BoolToVisibility}}" />
             <StackPanel>
               <TextBlock Text="{Binding Name}" FontSize="{StaticResource FontTitle}" FontFamily="{StaticResource HeadingFont}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
-              <TextBlock Style="{StaticResource MutedText}" Margin="0,3,0,0">
+              <TextBlock Style="{StaticResource MutedText}" Margin="0,3,0,0" TextTrimming="CharacterEllipsis">
                 <Run Text="{Binding TypeAndVersionText, Mode=OneWay}" />
                 <Run Text="·" />
                 <Run Text="{res:Text Main_Java}" />
                 <Run Text="{Binding Metadata.JavaMajor, Mode=OneWay}" />
                 <Run Text="·" />
-                <Run Text="{Binding Metadata.MemoryMb, Mode=OneWay}" />
-                <Run Text="MB" />
-              </TextBlock>
-              <!-- Live memory and CPU of java.exe while the server runs. -->
-              <TextBlock Text="{Binding UsageText}" Margin="0,3,0,0" FontSize="{StaticResource FontSmall}" AutomationProperties.Name="{Binding UsageText}">
-                <TextBlock.Style>
-                  <Style TargetType="TextBlock" BasedOn="{StaticResource MutedText}">
-                    <Style.Triggers>
-                      <DataTrigger Binding="{Binding UsageText}" Value="{x:Null}">
-                        <Setter Property="Visibility" Value="Collapsed" />
-                      </DataTrigger>
-                    </Style.Triggers>
-                  </Style>
-                </TextBlock.Style>
+                <Run Text="{Binding MemoryLimitText, Mode=OneWay}" />
               </TextBlock>
             </StackPanel>
           </DockPanel>
-          <StackPanel x:Name="StartStopPanel" Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+          <StackPanel x:Name="StartStopPanel" Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Margin="12,0,0,0">
             <!-- Status pill -->
             <!-- The busy and online colors are layers that fade in over the stopped look; the text color switches with them. -->
             <Grid Margin="0,0,12,0" VerticalAlignment="Center">
@@ -480,6 +467,40 @@
                            AutomationProperties.LiveSetting="Polite" />
               </StackPanel>
             </Grid>
+
+            <TextBlock Text="{Binding Overview.HeaderPlayersText}" Style="{StaticResource MutedText}" VerticalAlignment="Center" Margin="0,0,12,0"
+                       Visibility="{Binding IsOnline, Converter={StaticResource BoolToVisibility}}" />
+
+            <!-- The address for friends, one click to copy. Hidden by OnHeaderSizeChanged when the window is narrow. -->
+            <Border x:Name="HeaderAddress" VerticalAlignment="Center">
+              <Button Command="{Binding Connect.CopyCommand}" CommandParameter="{Binding Connect.BestAddress}" Margin="0,0,12,0"
+                      ToolTip="{Binding Connect.BestAddress.Hint}" AutomationProperties.Name="{Binding Connect.BestAddress.CopyLabel}">
+                <Button.Style>
+                  <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+                    <Style.Triggers>
+                      <DataTrigger Binding="{Binding Connect.BestAddress}" Value="{x:Null}">
+                        <Setter Property="Visibility" Value="Collapsed" />
+                      </DataTrigger>
+                    </Style.Triggers>
+                  </Style>
+                </Button.Style>
+                <StackPanel Orientation="Horizontal">
+                  <TextBlock Text="{Binding Connect.BestAddress.Endpoint}" MaxWidth="180" TextTrimming="CharacterEllipsis" />
+                  <TextBlock FontFamily="{StaticResource GlyphFont}" VerticalAlignment="Center" Margin="6,0,0,0">
+                    <TextBlock.Style>
+                      <Style TargetType="TextBlock">
+                        <Setter Property="Text" Value="&#xE8C8;" />
+                        <Style.Triggers>
+                          <DataTrigger Binding="{Binding Connect.JustCopied}" Value="True">
+                            <Setter Property="Text" Value="&#xE73E;" />
+                          </DataTrigger>
+                        </Style.Triggers>
+                      </Style>
+                    </TextBlock.Style>
+                  </TextBlock>
+                </StackPanel>
+              </Button>
+            </Border>
 
             <!-- Start while stopped, Stop while running: one action at a time. -->
             <Button Content="{res:Text Server_Start}"
@@ -580,7 +601,36 @@
         </Border>
 
         <TabControl x:Name="ServerTabs" Style="{StaticResource SideTabs}" SelectionChanged="OnServerTabChanged">
-          <TabItem Header="{res:Text Server_TabConsole}">
+          <!-- Same order as the ServerTab enum and the tour (GuideTour). -->
+          <TabItem behaviors:SideTab.Glyph="&#xE80F;" behaviors:SideTab.Caption="{res:Text Main_TabsDaily}" Header="{res:Text Server_TabOverview}">
+            <views:OverviewView DataContext="{Binding Overview}" />
+          </TabItem>
+
+          <TabItem behaviors:SideTab.Glyph="&#xE716;" Header="{Binding PlayersHeader}">
+            <views:PlayersView behaviors:ContentLock.IsUnlocked="{Binding CanEditPlayers}" />
+          </TabItem>
+
+          <TabItem behaviors:SideTab.Glyph="&#xE81C;" Header="{res:Text Server_TabBackups}">
+            <views:BackupsView DataContext="{Binding Backups}" behaviors:ContentLock.IsUnlocked="{Binding DataContext.CanEditBackups, ElementName=ServerTabs}" />
+          </TabItem>
+
+          <TabItem behaviors:SideTab.Glyph="&#xE774;" Header="{res:Text Server_TabConnect}">
+            <views:ConnectView DataContext="{Binding Connect}" />
+          </TabItem>
+
+          <TabItem behaviors:SideTab.Glyph="&#xE7FC;" behaviors:SideTab.Caption="{res:Text Main_TabsContent}" Header="{res:Text Server_TabGame}">
+            <views:GameSettingsView DataContext="{Binding GameSettings}" behaviors:ContentLock.IsUnlocked="{Binding DataContext.CanEditSettings, ElementName=ServerTabs}" />
+          </TabItem>
+
+          <TabItem behaviors:SideTab.Glyph="&#xEA86;" Header="{Binding Mods.Header}">
+            <views:ModsView DataContext="{Binding Mods}" behaviors:ContentLock.IsUnlocked="{Binding DataContext.CanEditMods, ElementName=ServerTabs}" />
+          </TabItem>
+
+          <TabItem behaviors:SideTab.Glyph="&#xE7B8;" x:Name="PacksTab" Header="{res:Text Server_TabPacks}">
+            <views:PacksView DataContext="{Binding Packs}" />
+          </TabItem>
+
+          <TabItem behaviors:SideTab.Glyph="&#xE756;" behaviors:SideTab.Caption="{res:Text Main_TabsAdvanced}" Header="{res:Text Server_TabConsole}">
             <DockPanel>
               <!-- Command box -->
               <Grid DockPanel.Dock="Bottom" Margin="0,12,0,0">
@@ -676,43 +726,19 @@
             </DockPanel>
           </TabItem>
 
-          <TabItem Header="{Binding PlayersHeader}">
-            <views:PlayersView behaviors:ContentLock.IsUnlocked="{Binding CanEditPlayers}" />
-          </TabItem>
-
-          <TabItem Header="{res:Text Server_TabGame}">
-            <views:GameSettingsView DataContext="{Binding GameSettings}" behaviors:ContentLock.IsUnlocked="{Binding DataContext.CanEditSettings, ElementName=ServerTabs}" />
-          </TabItem>
-
-          <TabItem Header="{res:Text Server_TabServer}">
+          <TabItem behaviors:SideTab.Glyph="&#xE713;" Header="{res:Text Server_TabServer}">
             <views:ServerSettingsView DataContext="{Binding ServerSettings}" />
           </TabItem>
 
-          <TabItem Header="{res:Text Server_TabBackups}">
-            <views:BackupsView DataContext="{Binding Backups}" behaviors:ContentLock.IsUnlocked="{Binding DataContext.CanEditBackups, ElementName=ServerTabs}" />
-          </TabItem>
-
-          <TabItem Header="{Binding Mods.Header}">
-            <views:ModsView DataContext="{Binding Mods}" behaviors:ContentLock.IsUnlocked="{Binding DataContext.CanEditMods, ElementName=ServerTabs}" />
-          </TabItem>
-
-          <TabItem x:Name="PacksTab" Header="{res:Text Server_TabPacks}">
-            <views:PacksView DataContext="{Binding Packs}" />
-          </TabItem>
-
-          <TabItem Header="{res:Text Server_TabConnect}">
-            <views:ConnectView DataContext="{Binding Connect}" />
-          </TabItem>
-
-          <TabItem Header="{res:Text Server_TabPerformance}">
+          <TabItem behaviors:SideTab.Glyph="&#xE9D9;" Header="{res:Text Server_TabPerformance}">
             <views:PerformanceView DataContext="{Binding Performance}" />
           </TabItem>
 
-          <TabItem Header="{res:Text Server_TabDiscord}">
+          <TabItem behaviors:SideTab.Glyph="&#xE8BD;" Header="{res:Text Server_TabDiscord}">
             <views:DiscordView DataContext="{Binding Discord}" />
           </TabItem>
 
-          <TabItem Header="{res:Text Server_TabFiles}" Visibility="{Binding RunsOnVps, Converter={StaticResource BoolToVisibility}}">
+          <TabItem behaviors:SideTab.Glyph="&#xE8B7;" Header="{res:Text Server_TabFiles}" Visibility="{Binding RunsOnVps, Converter={StaticResource BoolToVisibility}}">
             <views:ServerFilesView DataContext="{Binding Files}" />
           </TabItem>
         </TabControl>

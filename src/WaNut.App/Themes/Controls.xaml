@@ -684,15 +684,27 @@
     <Setter Property="Template">
       <Setter.Value>
         <ControlTemplate TargetType="TabItem">
-          <Grid>
-            <Border x:Name="Header" Background="Transparent" CornerRadius="{StaticResource ControlRadius}" Padding="12,6"
-                    TextElement.FontSize="{StaticResource FontSubheading}">
-              <ContentPresenter ContentSource="Header" RecognizesAccessKey="True" />
-            </Border>
-            <Border x:Name="Bar" Width="3" Height="18" HorizontalAlignment="Left" VerticalAlignment="Center"
-                    Background="{DynamicResource AccentBrush}" Visibility="Collapsed" />
-          </Grid>
+          <StackPanel>
+            <!-- Above the first tab of a group; not part of the tab, so clicking it does nothing. -->
+            <TextBlock x:Name="Caption" Text="{TemplateBinding behaviors:SideTab.Caption}" IsHitTestVisible="False"
+                       Foreground="{DynamicResource MutedTextBrush}" FontSize="{StaticResource FontSmall}" Margin="12,6,0,3" />
+            <Grid>
+              <Border x:Name="Header" Background="Transparent" CornerRadius="{StaticResource ControlRadius}" Padding="12,6"
+                      TextElement.FontSize="{StaticResource FontBody}">
+                <DockPanel>
+                  <TextBlock DockPanel.Dock="Left" Text="{TemplateBinding behaviors:SideTab.Glyph}" FontFamily="{StaticResource GlyphFont}"
+                             FontSize="{StaticResource FontSubheading}" FontWeight="Normal" VerticalAlignment="Center" Margin="0,0,12,0" />
+                  <ContentPresenter ContentSource="Header" RecognizesAccessKey="True" VerticalAlignment="Center" />
+                </DockPanel>
+              </Border>
+              <Border x:Name="Bar" Width="3" Height="18" HorizontalAlignment="Left" VerticalAlignment="Center"
+                      Background="{DynamicResource AccentBrush}" Visibility="Collapsed" />
+            </Grid>
+          </StackPanel>
           <ControlTemplate.Triggers>
+            <Trigger Property="behaviors:SideTab.Caption" Value="{x:Null}">
+              <Setter TargetName="Caption" Property="Visibility" Value="Collapsed" />
+            </Trigger>
             <Trigger Property="IsMouseOver" Value="True">
               <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
               <Setter TargetName="Header" Property="Background" Value="{DynamicResource HoverBrush}" />

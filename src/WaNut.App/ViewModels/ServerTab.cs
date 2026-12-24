@@ -3,14 +3,15 @@ namespace WaNut.App.ViewModels;
 /// <summary>The server's tabs, in the order the main window shows them.</summary>
 public enum ServerTab
 {
-    Console,
+    Overview,
     Players,
-    Game,
-    Server,
     Backups,
+    Connect,
+    Game,
     Mods,
     Packs,
-    Connect,
+    Console,
+    Server,
     Performance,
     Discord,
 
