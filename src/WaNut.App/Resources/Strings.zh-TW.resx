@@ -166,7 +166,11 @@
     <value>伺服器已停止（結束代碼 {0}）。</value>
   </data>
   <data name="Server_ForceStopConfirm" xml:space="preserve">
-    <value>「{0}」已經儲存了 {1} 秒還沒結束。\n\n要強制關閉嗎？上次儲存之後的進度可能會遺失。\n\n選「否」繼續等待。</value>
+    <value>「{0}」已經儲存了 {1} 秒還沒結束。
+
+要強制關閉嗎？上次儲存之後的進度可能會遺失。
+
+選「否」繼續等待。</value>
   </data>
   <data name="Server_Error_ServerJarMissing" xml:space="preserve">
     <value>這個伺服器的資料夾裡沒有 server.jar，所以無法啟動。</value>
@@ -466,7 +470,11 @@
     <value>正在備份世界… {0:0}%</value>
   </data>
   <data name="Server_BackupFailedConfirm" xml:space="preserve">
-    <value>WaNut 啟動前無法備份世界。\n\n{0}\n\n仍要在沒有新備份的情況下啟動伺服器嗎？</value>
+    <value>WaNut 啟動前無法備份世界。
+
+{0}
+
+仍要在沒有新備份的情況下啟動伺服器嗎？</value>
   </data>
   <data name="Backups_BackUpNow" xml:space="preserve">
     <value>立即備份</value>
@@ -781,10 +789,14 @@
     <value>這個伺服器的 Java 還沒下載。先啟動一次伺服器，再回來檢查。</value>
   </data>
   <data name="Firewall_Ask" xml:space="preserve">
-    <value>要讓朋友通過 Windows 防火牆加入嗎？\n\n接下來 Windows 會要求系統管理員同意。WaNut 會新增一條規則，讓自己的 Java {0} 接受朋友的連線。之後也可以在「連線」分頁設定。</value>
+    <value>要讓朋友通過 Windows 防火牆加入嗎？
+
+接下來 Windows 會要求系統管理員同意。WaNut 會新增一條規則，讓自己的 Java {0} 接受朋友的連線。之後也可以在「連線」分頁設定。</value>
   </data>
   <data name="Firewall_AskBlocked" xml:space="preserve">
-    <value>Windows 防火牆正在封鎖 WaNut 的 Java，所以朋友無法加入。要現在修好嗎？\n\n接下來 Windows 會要求系統管理員同意。WaNut 會移除封鎖規則，並新增一條讓自己的 Java {0} 接受連線的規則。之後也可以在「連線」分頁設定。</value>
+    <value>Windows 防火牆正在封鎖 WaNut 的 Java，所以朋友無法加入。要現在修好嗎？
+
+接下來 Windows 會要求系統管理員同意。WaNut 會移除封鎖規則，並新增一條讓自己的 Java {0} 接受連線的規則。之後也可以在「連線」分頁設定。</value>
   </data>
   <data name="Connect_GuideTitle" xml:space="preserve">
     <value>透過網路和朋友一起玩</value>
@@ -865,7 +877,9 @@
     <value>稍後</value>
   </data>
   <data name="Update_StopServerConfirm" xml:space="preserve">
-    <value>更新會重新啟動 WaNut，所以會先停止正在執行的伺服器（世界會儲存）。\n\n要停止伺服器並更新嗎？</value>
+    <value>更新會重新啟動 WaNut，所以會先停止正在執行的伺服器（世界會儲存）。
+
+要停止伺服器並更新嗎？</value>
   </data>
   <data name="Update_Downloading" xml:space="preserve">
     <value>正在下載更新…</value>
@@ -877,7 +891,9 @@
     <value>正在重新啟動 WaNut…</value>
   </data>
   <data name="Update_Failed" xml:space="preserve">
-    <value>無法安裝更新，WaNut 維持不變。\n\n{0}</value>
+    <value>無法安裝更新，WaNut 維持不變。
+
+{0}</value>
   </data>
   <data name="Update_NotInstalled" xml:space="preserve">
     <value>只有安裝版的 WaNut 能更新。這個是從建置資料夾啟動的。</value>
@@ -889,7 +905,9 @@
     <value>你用的是最新的 WaNut，香脆！</value>
   </data>
   <data name="Update_CheckFailed" xml:space="preserve">
-    <value>WaNut 無法檢查更新。請檢查網路連線後再試一次。\n\n{0}</value>
+    <value>WaNut 無法檢查更新。請檢查網路連線後再試一次。
+
+{0}</value>
   </data>
   <data name="Setup_Title" xml:space="preserve">
     <value>歡迎使用 WaNut！</value>
@@ -2315,7 +2333,9 @@ WaNut 仍然開著，你的伺服器也繼續執行。如果畫面看起來不�
     <value>這個伺服器已經在執行了。</value>
   </data>
   <data name="Server_MemoryTogetherConfirm" xml:space="preserve">
-    <value>「{0}」和正在執行的伺服器加起來要用 {1:0.#} GB 記憶體，這台電腦只有 {2:0.#} GB，Windows 和遊戲可能會變得很卡。\n\n還是要啟動嗎？</value>
+    <value>「{0}」和正在執行的伺服器加起來要用 {1:0.#} GB 記憶體，這台電腦只有 {2:0.#} GB，Windows 和遊戲可能會變得很卡。
+
+還是要啟動嗎？</value>
   </data>
   <data name="Server_NoFreePort" xml:space="preserve">
     <value>連接埠 {0} 和後面 100 個連接埠都被占用了。請關掉占用的程式，或到伺服器分頁換一個連接埠。</value>

@@ -57,6 +57,17 @@ public partial class TranslationTests
         Assert.True(wrong.Count == 0, $"Placeholders differ in {file}: {string.Join(", ", wrong)}");
     }
 
+    [Theory]
+    [InlineData("Strings.resx")]
+    [InlineData("Strings.zh-TW.resx")]
+    public void Strings_LineBreaks_AreRealOnes(string file)
+    {
+        // resx does not know escapes: a typed \n shows up on screen as a backslash and an n.
+        var wrong = Load(file).Where(s => s.Value.Contains("\\n", StringComparison.Ordinal)).Select(s => s.Key).ToList();
+
+        Assert.True(wrong.Count == 0, $"Literal \\n in {file}: {string.Join(", ", wrong)}");
+    }
+
     private static string Placeholders(string text) =>
         string.Join(",", PlaceholderRegex().Matches(text).Select(m => m.Groups[1].Value).Distinct().Order());
 
