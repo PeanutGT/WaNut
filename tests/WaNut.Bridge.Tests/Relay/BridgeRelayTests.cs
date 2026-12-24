@@ -61,6 +61,71 @@ public sealed class BridgeRelayTests
     }
 
     [Fact]
+    public async Task OnLogLine_ListSawTheJoinOrLeaveBeforeTheLog_IsStillPosted()
+    {
+        var answer = "There are 0 of a max of 20 players online: ";
+        var relay = NewRelay(new BridgeConfig(), new FakeRcon(_ => answer));
+        relay.OnLogLine(Prefix + "Done (1.234s)! For help, type \"help\"");
+        _posted.Clear();
+
+        answer = "There are 1 of a max of 20 players online: Steve";
+        await relay.RefreshPlayersAsync(CancellationToken.None);
+        relay.OnLogLine(Prefix + "Steve joined the game");
+        answer = "There are 0 of a max of 20 players online: ";
+        await relay.RefreshPlayersAsync(CancellationToken.None);
+        relay.OnLogLine(Prefix + "Steve drowned");
+        relay.OnLogLine(Prefix + "Steve left the game");
+
+        Assert.Equal(["**Steve joined the game**", "**Steve drowned**", "**Steve left the game**"], _posted.Select(m => m.Text));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void OnLogLine_LoginAndDisconnectLinesToo_PostsEachOnce(bool sawTheStart)
+    {
+        var relay = NewRelay(new BridgeConfig { Filters = new BridgeFilters { ServerState = false } });
+        if (sawTheStart)
+        {
+            relay.OnLogLine(Prefix + "Done (1.234s)! For help, type \"help\"");
+        }
+
+        relay.OnLogLine(Prefix + "Steve[/127.0.0.1:50000] logged in with entity id 1 at (0.0, 64.0, 0.0)");
+        relay.OnLogLine(Prefix + "Steve joined the game");
+        relay.OnLogLine(Prefix + "Steve lost connection: Disconnected");
+        relay.OnLogLine(Prefix + "Steve left the game");
+
+        Assert.Equal(["**Steve joined the game**", "**Steve left the game**"], _posted.Select(m => m.Text));
+    }
+
+    [Fact]
+    public async Task OnLogLine_BridgeStartedWhileSomeoneWasIn_PostsTheirLeaveButNotAStrangers()
+    {
+        var answer = "There are 1 of a max of 20 players online: Steve";
+        var relay = NewRelay(new BridgeConfig(), new FakeRcon(_ => answer));
+        await relay.RefreshPlayersAsync(CancellationToken.None);
+        answer = "There are 0 of a max of 20 players online: ";
+        await relay.RefreshPlayersAsync(CancellationToken.None);
+
+        relay.OnLogLine(Prefix + "Steve left the game");
+        relay.OnLogLine(Prefix + "Banned lost connection: You are banned from this server");
+
+        Assert.Equal(["**Steve left the game**"], _posted.Select(m => m.Text));
+    }
+
+    [Fact]
+    public void OnLogLine_LeavingBecauseTheServerStops_IsNotPosted()
+    {
+        var relay = NewRelay(new BridgeConfig { Filters = new BridgeFilters { ServerState = false } });
+        relay.OnLogLine(Prefix + "Steve joined the game");
+        relay.OnLogLine(Prefix + "Stopping server");
+        relay.OnLogLine(Prefix + "Steve lost connection: Server closed");
+        relay.OnLogLine(Prefix + "Steve left the game");
+
+        Assert.Equal(["**Steve joined the game**"], _posted.Select(m => m.Text));
+    }
+
+    [Fact]
     public async Task RefreshPlayersAsync_NamesNotAllReadable_KeepsLettingDeathsThrough()
     {
         var relay = NewRelay(new BridgeConfig(), new FakeRcon(_ => "There are 1 of a max of 20 players online: [Admin] Steve"));

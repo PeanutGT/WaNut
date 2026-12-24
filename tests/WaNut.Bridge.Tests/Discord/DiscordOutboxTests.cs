@@ -67,17 +67,37 @@ public sealed class DiscordOutboxTests
     }
 
     [Fact]
-    public async Task RunAsync_DiscordKeepsFailing_GivesUpAfterMaxAttempts()
+    public async Task RunAsync_DiscordCannotBeReached_KeepsThePostUntilItCan()
     {
-        var failed = new DiscordPostResult(DiscordPostOutcome.Failed);
-        var poster = new FakePoster(Enumerable.Repeat(failed, 10).ToArray());
-        var outbox = NewOutbox(poster);
+        var unreachable = new DiscordPostResult(DiscordPostOutcome.Failed);
+        var poster = new FakePoster(Enumerable.Repeat(unreachable, 100).ToArray());
+        var log = new StringWriter();
+        var outbox = new DiscordOutbox(poster, new BridgeLog(log), RecordWait);
         outbox.Enqueue(new("hello"));
         outbox.Complete();
 
         await outbox.RunAsync(CancellationToken.None);
 
-        Assert.Equal(DiscordOutbox.MaxAttempts, poster.Posts.Count);
+        Assert.Equal(101, poster.Posts.Count);
+        Assert.Equal(TimeSpan.FromSeconds(30), _waits.Max());
+        Assert.Single(log.ToString().Split('\n'), line => line.Contains("Cannot reach Discord", StringComparison.Ordinal));
+        Assert.Contains("Discord can be reached again", log.ToString(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task RunAsync_DiscordKeepsAnsweringWithServerErrors_GivesUpSoLaterPostsGetThrough()
+    {
+        var error = new DiscordPostResult(DiscordPostOutcome.Failed, StatusCode: 500);
+        var poster = new FakePoster(Enumerable.Repeat(error, DiscordOutbox.MaxServerErrors).ToArray());
+        var outbox = NewOutbox(poster);
+        outbox.Enqueue(new("poison", "Steve"));
+        outbox.Enqueue(new("fine", "Alex"));
+        outbox.Complete();
+
+        await outbox.RunAsync(CancellationToken.None);
+
+        Assert.Equal(DiscordOutbox.MaxServerErrors + 1, poster.Posts.Count);
+        Assert.Equal("fine", poster.Posts[^1].Content);
     }
 
     [Fact]
