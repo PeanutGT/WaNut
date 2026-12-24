@@ -67,6 +67,9 @@ public sealed partial class PerformanceViewModel(ServerViewModel server, Spark s
         ? string.Format(Text.Get("Performance_MemoryValue"), latest.MemoryBytes / Gigabyte, AllocatedBytes / Gigabyte)
         : null;
 
+    /// <summary>How full the memory set for the server is, 0 to 1.</summary>
+    public double MemoryFraction => _history.Latest is { } latest ? Math.Clamp(latest.MemoryBytes / AllocatedBytes, 0, 1) : 0;
+
     public string? MemoryPeakText => HasData ? string.Format(Text.Get("Performance_Peak"), string.Format(Text.Get("Performance_Gigabytes"), _history.PeakMemory / Gigabyte)) : null;
 
     /// <summary>
@@ -289,6 +292,7 @@ public sealed partial class PerformanceViewModel(ServerViewModel server, Spark s
         OnPropertyChanged(nameof(CpuText));
         OnPropertyChanged(nameof(CpuPeakText));
         OnPropertyChanged(nameof(MemoryText));
+        OnPropertyChanged(nameof(MemoryFraction));
         OnPropertyChanged(nameof(MemoryPeakText));
         OnPropertyChanged(nameof(CpuValues));
         OnPropertyChanged(nameof(MemoryValues));

@@ -97,6 +97,7 @@ public sealed partial class ServerViewModel : ObservableObject
         Discord = new DiscordViewModel(this, bridge, app, dialogs);
         Files = new ServerFilesViewModel(this, controller, app, dialogs);
         CrashHelp = new CrashHelpViewModel(this, dialogs, clipboard, mods);
+        Overview = new OverviewViewModel(this);
         // App settings outlive every server, so a deleted server must not stay reachable through this subscription.
         PropertyChangedEventManager.AddHandler(app, OnAdvancedModeChanged, nameof(AppSettingsViewModel.AdvancedMode));
 
@@ -137,6 +138,9 @@ public sealed partial class ServerViewModel : ObservableObject
 
     public ConnectViewModel Connect { get; }
 
+    /// <summary>The Overview tab, and the player count in the header.</summary>
+    public OverviewViewModel Overview { get; }
+
     /// <summary>The Files tab, for a server set to run on a VPS.</summary>
     public ServerFilesViewModel Files { get; }
 
@@ -167,6 +171,9 @@ public sealed partial class ServerViewModel : ObservableObject
 
     /// <summary>"Vanilla 26.3", "Paper 26.3 build 133".</summary>
     public string TypeAndVersionText => string.Join(' ', new[] { Metadata.Type.ToString(), Metadata.MinecraftVersion, LoaderText }.Where(s => s.Length > 0));
+
+    /// <summary>"4 GB", "2.5 GB": the memory set for the server, in the header.</summary>
+    public string MemoryLimitText => string.Format(System.Globalization.CultureInfo.CurrentCulture, "{0:0.#} GB", Metadata.MemoryMb / 1024.0);
 
     public IRunningServer? Process { get; private set; }
 
@@ -254,10 +261,6 @@ public sealed partial class ServerViewModel : ObservableObject
 
     [ObservableProperty]
     private string? _errorText;
-
-    /// <summary>The latest memory and CPU reading of the running java.exe, shown under the server's name.</summary>
-    [ObservableProperty]
-    private string? _usageText;
 
     public bool IsRunning => Status != ServerStatus.Stopped;
 
@@ -609,6 +612,7 @@ public sealed partial class ServerViewModel : ObservableObject
     {
         AddConsoleLine(string.Format(Text.Get("Server_PortMoved"), from, to));
         ServerSettings.Reload();
+        Connect.RefreshShareAddress();
     }
 
     /// <summary>A line from WaNut itself in the console, such as a port opened on the VPS.</summary>
@@ -628,6 +632,7 @@ public sealed partial class ServerViewModel : ObservableObject
         _store.Save(metadata);
         Metadata = metadata;
         OnPropertyChanged(nameof(Metadata));
+        OnPropertyChanged(nameof(MemoryLimitText));
         OnPropertyChanged(nameof(Name));
         OnPropertyChanged(nameof(LoaderText));
         OnPropertyChanged(nameof(TypeAndVersionText));
@@ -692,6 +697,7 @@ public sealed partial class ServerViewModel : ObservableObject
         Connect.OnServerStatusChanged(value);
         Performance.OnServerStatusChanged();
         Discord.OnServerStatusChanged();
+        Overview.OnServerStatusChanged();
         UpdateSteps(value);
         if (value == ServerStatus.Online)
         {
@@ -806,6 +812,7 @@ public sealed partial class ServerViewModel : ObservableObject
         _keepConsole = false;
         Players.Clear();
         OnPropertyChanged(nameof(PlayersHeader));
+        Overview.OnPlayersChanged();
 
         lock (_runLines)
         {
@@ -854,7 +861,6 @@ public sealed partial class ServerViewModel : ObservableObject
                 meter = meter.Cores == process.ProcessorCount ? meter : new CpuMeter(process.ProcessorCount);
                 if (meter.Sample(usage.CpuTime, now) is { } cpu)
                 {
-                    UsageText = string.Format(Text.Get("Server_Usage"), usage.MemoryBytes / (1024.0 * 1024 * 1024), Metadata.MemoryMb / 1024.0, cpu);
                     Performance.Add(new UsageSample(now, cpu, usage.MemoryBytes));
                     if (Interlocked.Exchange(ref _sawWorldGeneration, 0) == 1)
                     {
@@ -891,10 +897,6 @@ public sealed partial class ServerViewModel : ObservableObject
         {
             process.OutputReceived -= NoteWorldGeneration;
             Performance.IdleWarning = null;
-            if (Process == process)
-            {
-                UsageText = null;
-            }
         }
     }
 
@@ -1055,8 +1057,12 @@ public sealed partial class ServerViewModel : ObservableObject
 
     internal void NotifyBackupDone() => Notify(DiscordEvent.BackupDone, "Discord_BackupDone");
 
-    private void Notify(DiscordEvent kind, string key, string? player = null) =>
+    /// <summary>News about the server: a line on the Overview tab, and a Discord message when that is set up.</summary>
+    private void Notify(DiscordEvent kind, string key, string? player = null)
+    {
+        Overview.AddActivity(kind, player);
         _discord.Notify(kind, string.Format(Text.Get(key), DiscordWebhook.Escape(Name), player is null ? null : DiscordWebhook.Escape(player)));
+    }
 
     private void SyncPlayers(IRunningServer process)
     {
@@ -1082,5 +1088,6 @@ public sealed partial class ServerViewModel : ObservableObject
 
         OnPropertyChanged(nameof(PlayersHeader));
         OnPropertyChanged(nameof(ListPlayersText));
+        Overview.OnPlayersChanged();
     }
 }
