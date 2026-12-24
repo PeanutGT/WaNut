@@ -25,6 +25,9 @@ public sealed class LogTailReader(string path)
 
     public static readonly TimeSpan DefaultPollInterval = TimeSpan.FromSeconds(1);
 
+    /// <summary>For while someone is playing, so chat reaches Discord without a noticeable wait.</summary>
+    public static readonly TimeSpan FastPollInterval = TimeSpan.FromMilliseconds(200);
+
     private readonly List<byte> _partialLine = [];
     private byte[]? _fingerprint;
     private long _offset;
@@ -32,8 +35,9 @@ public sealed class LogTailReader(string path)
     public string Path { get; } = path;
 
     /// <summary>Lines are delivered from the end of the file as it is now; older lines are history, not news.</summary>
+    /// <param name="pollInterval">Asked after every poll, so the pace can follow what happens in the game.</param>
     public async IAsyncEnumerable<string> ReadLinesAsync(
-        TimeSpan? pollInterval = null,
+        Func<TimeSpan>? pollInterval = null,
         [EnumeratorCancellation] CancellationToken cancellationToken = default)
     {
         await SkipToEndAsync(cancellationToken).ConfigureAwait(false);
@@ -44,7 +48,7 @@ public sealed class LogTailReader(string path)
                 yield return line;
             }
 
-            await Task.Delay(pollInterval ?? DefaultPollInterval, cancellationToken).ConfigureAwait(false);
+            await Task.Delay(pollInterval?.Invoke() ?? DefaultPollInterval, cancellationToken).ConfigureAwait(false);
         }
     }
 

@@ -124,6 +124,23 @@ public sealed class InboundRouterTests
         new("1", "tok", "app", Channel, 1, "Amy", [], name, line is null ? new Dictionary<string, string>() : new Dictionary<string, string> { ["command"] = line });
 
     [Fact]
+    public void Route_StickerOnly_NamesTheSticker()
+    {
+        var action = InboundRouter.Route(Message("") with { Stickers = ["wave"] }, Config with { Language = "zh-TW" }, Bot);
+
+        Assert.Equal(InboundActionKind.Chat, action.Kind);
+        Assert.Equal("[貼圖：wave]", action.Text);
+    }
+
+    [Fact]
+    public void Route_Forwarded_IsMarkedAndKeepsItsText()
+    {
+        var action = InboundRouter.Route(Message("meet at spawn") with { IsForwarded = true, Stickers = ["wave"] }, Config, Bot);
+
+        Assert.Equal("[Forwarded] meet at spawn [Sticker: wave]", action.Text);
+    }
+
+    [Fact]
     public void Route_Reply_CarriesTheReplyHintToTheChatAction()
     {
         var reply = new InboundReply("Bob", "hi");

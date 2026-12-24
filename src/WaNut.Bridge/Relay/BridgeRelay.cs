@@ -18,6 +18,14 @@ public sealed class BridgeRelay(BridgeConfig config, IRconCommands rcon, Action<
     /// <summary>When the server last said it was ready; null if the bridge started after that.</summary>
     public DateTimeOffset? ServerStartedAt { get; private set; }
 
+    /// <summary>The log said the server is stopping and it has not come back yet.</summary>
+    public bool IsStopping { get; private set; }
+
+    /// <summary>A new RCON connection: the next <c>list</c> answer comes from a server that runs, not from one shutting down.</summary>
+    public void OnRconConnected() => _connectedSinceStop = true;
+
+    private bool _connectedSinceStop;
+
     private bool _tpsUnsupported;
 
     private bool _tickQueryUnsupported;
@@ -80,6 +88,8 @@ public sealed class BridgeRelay(BridgeConfig config, IRconCommands rcon, Action<
             case GameEventKind.ServerStarted or GameEventKind.ServerStopping:
                 Roster.Clear();
                 ServerStartedAt = e.Kind == GameEventKind.ServerStarted ? DateTimeOffset.UtcNow : null;
+                IsStopping = e.Kind == GameEventKind.ServerStopping;
+                _connectedSinceStop = false;
 
                 // A new run may be another version or have another plugin.
                 _tpsUnsupported = _tickQueryUnsupported = false;
@@ -140,11 +150,21 @@ public sealed class BridgeRelay(BridgeConfig config, IRconCommands rcon, Action<
         }
     }
 
-    /// <summary>Asks the server who is online, for the roster and the bot status; null when RCON is down.</summary>
+    /// <summary>Asks the server who is online, for the roster and the bot status; null when RCON is down or the server is stopping.</summary>
     public async Task<PlayerList?> RefreshPlayersAsync(CancellationToken cancellationToken)
     {
         var output = await rcon.TryExecuteAsync("list", cancellationToken).ConfigureAwait(false);
         var list = output is null ? null : PlayerList.TryParse(output);
+
+        if (IsStopping && list is not null)
+        {
+            if (!_connectedSinceStop)
+            {
+                return null;
+            }
+
+            IsStopping = false;
+        }
 
         // Plugins can decorate names ("[Admin] Steve"); trust the names only when every one of them was read.
         if (list is not null && list.Names.Count == list.Online)

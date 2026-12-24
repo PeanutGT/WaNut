@@ -14,7 +14,14 @@ public static class StatusBoardMessage
 
     public const int OfflineColor = 0x99AAB5;
 
-    public static string Build(StatusBoardData data, bool chinese, DateTimeOffset now) => JsonText.Write(json =>
+    public static string Build(StatusBoardData data, bool chinese, DateTimeOffset now) =>
+        Build(data, data.Players is not null ? (chinese ? "🟢 運作中" : "🟢 Online") : (chinese ? "⚫ 未開啟" : "⚫ Offline"), chinese, now);
+
+    /// <summary>The last edit before the bridge ends, so the board does not go on claiming what nobody checks any more.</summary>
+    public static string BuildStopped(bool chinese, DateTimeOffset now) =>
+        Build(new StatusBoardData(null, null, null), chinese ? "⚪ 橋接已停止，狀態不明" : "⚪ Bridge stopped, status unknown", chinese, now);
+
+    private static string Build(StatusBoardData data, string status, bool chinese, DateTimeOffset now) => JsonText.Write(json =>
     {
         var online = data.Players is not null;
         json.WriteStartObject();
@@ -24,7 +31,7 @@ public static class StatusBoardMessage
         json.WriteNumber("color", online ? OnlineColor : OfflineColor);
         json.WriteString("timestamp", now.UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", CultureInfo.InvariantCulture));
         json.WriteStartArray("fields");
-        Field(json, chinese ? "狀態" : "Status", online ? (chinese ? "🟢 運作中" : "🟢 Online") : (chinese ? "⚫ 未開啟" : "⚫ Offline"));
+        Field(json, chinese ? "狀態" : "Status", status);
         if (data.Players is { } players)
         {
             var names = players.Names.Count == 0 ? string.Empty : "\n" + DiscordWebhook.Escape(string.Join(", ", players.Names));

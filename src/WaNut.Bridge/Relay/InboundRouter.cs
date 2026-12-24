@@ -20,11 +20,14 @@ public static class InboundRouter
         }
 
         var text = message.Content.Trim();
-        if ((text.Length == 0 && message.Files.Count == 0) || !config.Filters.Chat || HasIgnoredPrefix(text, config.Filters))
+        if ((text.Length == 0 && message.Files.Count == 0 && message.Stickers.Count == 0) || !config.Filters.Chat || HasIgnoredPrefix(text, config.Filters))
         {
             return InboundAction.Ignore;
         }
 
+        var texts = BridgeTexts.For(config.Language);
+        string[] parts = [message.IsForwarded ? texts.Forwarded : string.Empty, text, .. message.Stickers.Select(texts.Sticker)];
+        text = string.Join(' ', parts.Where(part => part.Length > 0));
         return new InboundAction(InboundActionKind.Chat, message.AuthorName, text) { Attachments = message.Files, Reply = message.Reply };
     }
 

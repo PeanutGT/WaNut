@@ -18,6 +18,14 @@ public sealed class MessageFormatterTests
     }
 
     [Fact]
+    public void Format_ChatFromABedrockPlayer_ShowsTheDefaultHead()
+    {
+        Assert.Equal(
+            new OutgoingMessage(@"hi \*all\*", ".Alex", "https://mc-heads.net/avatar/MHF_Steve/64"),
+            MessageFormatter.Format(Chat with { Player = ".Alex" }, DiscordPresentation.Webhook, BridgeTexts.English));
+    }
+
+    [Fact]
     public void Format_ChatAsWebhookWithNameDiscordRefuses_NamesThePlayerInTheText()
     {
         var message = MessageFormatter.Format(Chat with { Player = "discord_fan" }, DiscordPresentation.Webhook, BridgeTexts.English);

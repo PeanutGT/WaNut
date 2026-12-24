@@ -21,17 +21,21 @@ public enum StatusPlacement
 
 /// <summary>
 /// Keeps one message in the server (guild) up to date with players, TPS and uptime by editing it every
-/// <see cref="Interval"/>. A bridge serves one guild, so one board is all there can be: <see cref="PlaceAsync"/>
+/// <see cref="Interval"/>, and soon after <see cref="Refresh"/>. A bridge serves one guild, so one board is all there can be: <see cref="PlaceAsync"/>
 /// (the /status command) creates it or moves it to another channel. Where it lives is kept in a file so a restart
 /// edits the same message. A deleted message is posted again; a deleted channel makes the board forget its place until
 /// the next /status. Needs the bot (webhook-only bridges cannot edit).
 /// </summary>
-public sealed class StatusBoard(DiscordRest rest, ulong? defaultChannelId, BridgeRelay relay, bool chinese, string stateFile, BridgeLog log)
+public sealed class StatusBoard(DiscordRest rest, ulong? defaultChannelId, BridgeRelay relay, bool chinese, string stateFile, BridgeLog log, TimeSpan? minGap = null)
 {
     public static readonly TimeSpan Interval = TimeSpan.FromSeconds(60);
 
+    /// <summary>The least time between two updates, so a crowd joining does not run into Discord's edit limit.</summary>
+    public static readonly TimeSpan DefaultMinGap = TimeSpan.FromSeconds(5);
+
     private readonly SemaphoreSlim _gate = new(1, 1);
-    private readonly SemaphoreSlim _refresh = new(0, 1);
+    private readonly Signal _refresh = new();
+    private readonly TimeSpan _minGap = minGap ?? DefaultMinGap;
     private (ulong ChannelId, string? MessageId)? _place;
 
     public async Task RunAsync(CancellationToken cancellationToken)
@@ -54,7 +58,8 @@ public sealed class StatusBoard(DiscordRest rest, ulong? defaultChannelId, Bridg
                 _gate.Release();
             }
 
-            await _refresh.WaitAsync(Interval, cancellationToken).ConfigureAwait(false);
+            await Task.Delay(_minGap, cancellationToken).ConfigureAwait(false);
+            await _refresh.WaitAsync(Interval - _minGap, cancellationToken).ConfigureAwait(false);
         }
     }
 
@@ -94,6 +99,27 @@ public sealed class StatusBoard(DiscordRest rest, ulong? defaultChannelId, Bridg
         finally
         {
             _gate.Release();
+        }
+    }
+
+    /// <summary>Something the board shows has changed: update it now, or as soon as <see cref="DefaultMinGap"/> allows.</summary>
+    public void Refresh() => _refresh.Set();
+
+    /// <summary>Tells on the board that the bridge no longer runs. Called once, after <see cref="RunAsync"/> has ended.</summary>
+    public async Task MarkStoppedAsync(CancellationToken cancellationToken)
+    {
+        if (_place is not { MessageId: { } id } place)
+        {
+            return;
+        }
+
+        try
+        {
+            await rest.EditMessageAsync(place.ChannelId, id, StatusBoardMessage.BuildStopped(chinese, DateTimeOffset.UtcNow), cancellationToken).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException)
+        {
+            log.Warn($"Could not mark the status board as stopped: {ex.Message}");
         }
     }
 

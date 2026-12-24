@@ -73,26 +73,29 @@ public sealed class StatusBoardRunTests
     {
         public List<string> Calls { get; } = [];
 
+        public string LastBody { get; private set; } = string.Empty;
+
         public HashSet<string> MissingMessages { get; } = [];
 
         public HashSet<string> MissingChannels { get; } = [];
 
-        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
+            LastBody = request.Content is null ? string.Empty : await request.Content.ReadAsStringAsync(cancellationToken);
             var path = request.RequestUri!.AbsolutePath;
             Calls.Add($"{request.Method} {path}");
             var gone = MissingMessages.Contains(path) || MissingChannels.Any(c => path.StartsWith($"/api/v10/channels/{c}/", StringComparison.Ordinal));
-            return Task.FromResult(request.Method != HttpMethod.Post && gone
+            return request.Method != HttpMethod.Post && gone
                 ? new HttpResponseMessage(System.Net.HttpStatusCode.NotFound)
                 : request.Method == HttpMethod.Post && MissingChannels.Any(c => path.StartsWith($"/api/v10/channels/{c}/", StringComparison.Ordinal))
                     ? new HttpResponseMessage(System.Net.HttpStatusCode.NotFound)
-                    : new HttpResponseMessage(System.Net.HttpStatusCode.OK) { Content = new StringContent("""{"id":"555"}""") });
+                    : new HttpResponseMessage(System.Net.HttpStatusCode.OK) { Content = new StringContent("""{"id":"555"}""") };
         }
     }
 
     private sealed record Setup(StatusBoard Board, Handler Handler, string File);
 
-    private static Setup Create(ulong? defaultChannel = 100, string? stored = null, string? legacy = null)
+    private static Setup Create(ulong? defaultChannel = 100, string? stored = null, string? legacy = null, TimeSpan? minGap = null)
     {
         var dir = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(dir);
@@ -110,7 +113,7 @@ public sealed class StatusBoardRunTests
         var handler = new Handler();
         var log = new BridgeLog(TextWriter.Null);
         var relay = new BridgeRelay(new WaNut.Core.Bridge.BridgeConfig(), new OfflineRcon(), _ => { }, log);
-        return new Setup(new StatusBoard(new WaNut.Bridge.Discord.DiscordRest(new HttpClient(handler), "bot"), defaultChannel, relay, false, file, log), handler, file);
+        return new Setup(new StatusBoard(new WaNut.Bridge.Discord.DiscordRest(new HttpClient(handler), "bot"), defaultChannel, relay, false, file, log, minGap), handler, file);
     }
 
     private static async Task RunBrieflyAsync(StatusBoard board)
@@ -161,6 +164,45 @@ public sealed class StatusBoardRunTests
 
         Assert.Equal(["PATCH /api/v10/channels/100/messages/123", "POST /api/v10/channels/100/messages"], s.Handler.Calls);
         Assert.False(File.Exists(s.File));
+    }
+
+    [Fact]
+    public async Task Refresh_ManyInARow_UpdatesOnceMoreAfterTheGap()
+    {
+        var s = Create(stored: """{"channelId":"100","messageId":"123"}""", minGap: TimeSpan.FromMilliseconds(100));
+        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(1));
+        var run = s.Board.RunAsync(cts.Token);
+        for (var i = 0; i < 10; i++)
+        {
+            s.Board.Refresh();
+        }
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => run);
+
+        Assert.Equal(2, s.Handler.Calls.Count);
+    }
+
+    [Fact]
+    public async Task MarkStoppedAsync_BoardIsUp_SaysTheBridgeIsStopped()
+    {
+        var s = Create(stored: """{"channelId":"100","messageId":"123"}""");
+        await RunBrieflyAsync(s.Board);
+        s.Handler.Calls.Clear();
+
+        await s.Board.MarkStoppedAsync(CancellationToken.None);
+
+        Assert.Equal(["PATCH /api/v10/channels/100/messages/123"], s.Handler.Calls);
+        Assert.Contains("Bridge stopped", s.Handler.LastBody, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task MarkStoppedAsync_NoBoard_DoesNothing()
+    {
+        var s = Create(defaultChannel: null);
+
+        await s.Board.MarkStoppedAsync(CancellationToken.None);
+
+        Assert.Empty(s.Handler.Calls);
     }
 
     [Fact]

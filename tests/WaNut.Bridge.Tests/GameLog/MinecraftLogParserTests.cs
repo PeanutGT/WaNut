@@ -143,4 +143,17 @@ public sealed class MinecraftLogParserTests
     {
         Assert.Null(MinecraftLogParser.Parse(line));
     }
+
+    [Theory]
+    [InlineData("<.Alex_Pocket> hi", GameEventKind.Chat)]
+    [InlineData("[Not Secure] .Alex_Pocket: hi", GameEventKind.Chat)]
+    [InlineData(".Alex_Pocket was slain by Zombie", GameEventKind.Death)]
+    [InlineData(".Alex_Pocket has made the advancement [Stone Age]", GameEventKind.Advancement)]
+    public void Parse_BedrockPlayerWithAFloodgatePrefix_IsReadLikeAnyOther(string message, GameEventKind kind)
+    {
+        var e = MinecraftLogParser.Parse("[12:00:00] [Server thread/INFO]: " + message);
+
+        Assert.Equal(kind, e?.Kind);
+        Assert.Equal(".Alex_Pocket", e?.Player);
+    }
 }
