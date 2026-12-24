@@ -22,8 +22,12 @@ public static class MessageFormatter
 
     public const int CrashColor = 0xED4245;
 
-    /// <summary>The player's head; names are checked to be plain letters, digits and underscores before they get here.</summary>
-    public static string AvatarUrl(string player) => $"https://mc-heads.net/avatar/{player}/64";
+    /// <summary>
+    /// The player's head; names are checked to be plain letters, digits and underscores before they get here, except for
+    /// the prefix of a Bedrock player, who has no Java skin to look up and gets the default head.
+    /// </summary>
+    public static string AvatarUrl(string player) =>
+        $"https://mc-heads.net/avatar/{(player.All(c => char.IsAsciiLetterOrDigit(c) || c == '_') ? player : "MHF_Steve")}/64";
 
     public static OutgoingMessage Format(GameEvent e, DiscordPresentation presentation, BridgeTexts texts)
     {

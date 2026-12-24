@@ -17,4 +17,10 @@ public sealed record InboundMessage(
     InboundReply? Reply = null)
 {
     public IReadOnlyList<InboundAttachment> Files => Attachments ?? [];
+
+    /// <summary>The names of the stickers in the message.</summary>
+    public IReadOnlyList<string> Stickers { get; init; } = [];
+
+    /// <summary>The content comes from a message someone forwarded; Discord does not say who wrote it.</summary>
+    public bool IsForwarded { get; init; }
 }

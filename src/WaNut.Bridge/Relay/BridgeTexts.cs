@@ -15,7 +15,7 @@ public sealed class BridgeTexts
         ConsoleDenied = "Only members with the admin role can use /cmd.",
         ConsoleNoOutput = "(no output)",
         StatusDenied = "Only members with the admin role can use /status.",
-        StatusCreatedFormat = "The live status message is now in <#{0}>. It updates every minute.",
+        StatusCreatedFormat = "The live status message is now in <#{0}>. It updates when someone joins or leaves, and every minute.",
         StatusAlreadyHereFormat = "The live status message is already in <#{0}>. Refreshed it. A server has only one.",
         StatusMovedFormat = "Moved the live status message to <#{0}>. A server has only one, so the old one was removed.",
         StatusFailedFormat = "Could not post in <#{0}>. Give the bot View Channel, Send Messages and Embed Links there.",
@@ -30,6 +30,8 @@ public sealed class BridgeTexts
         OpenHint = "Click to open in your browser",
         MoreFormat = "+{0} more on Discord",
         ReplyFormat = "(reply to {0})",
+        Forwarded = "[Forwarded]",
+        StickerFormat = "[Sticker: {0}]",
     };
 
     public static BridgeTexts TraditionalChinese { get; } = new()
@@ -43,7 +45,7 @@ public sealed class BridgeTexts
         ConsoleDenied = "只有管理員身分組的成員可以使用 /cmd。",
         ConsoleNoOutput = "（沒有輸出）",
         StatusDenied = "只有管理員身分組的成員可以使用 /status。",
-        StatusCreatedFormat = "自動更新的狀態訊息已放在 <#{0}>，每分鐘更新一次。",
+        StatusCreatedFormat = "自動更新的狀態訊息已放在 <#{0}>，有人進出時會更新，平常每分鐘更新一次。",
         StatusAlreadyHereFormat = "自動更新的狀態訊息本來就在 <#{0}>，已重新整理。每個伺服器只會有一則。",
         StatusMovedFormat = "已把自動更新的狀態訊息搬到 <#{0}>。每個伺服器只會有一則，舊的已刪除。",
         StatusFailedFormat = "無法在 <#{0}> 發訊息。請讓機器人在該頻道有「檢視頻道」「傳送訊息」「嵌入連結」權限。",
@@ -58,6 +60,8 @@ public sealed class BridgeTexts
         OpenHint = "點擊在瀏覽器開啟",
         MoreFormat = "還有 {0} 個，請到 Discord 查看",
         ReplyFormat = "（回覆 {0}）",
+        Forwarded = "[轉寄]",
+        StickerFormat = "[貼圖：{0}]",
     };
 
     public bool Chinese { get; init; }
@@ -108,11 +112,17 @@ public sealed class BridgeTexts
 
     public required string ReplyFormat { get; init; }
 
+    public required string Forwarded { get; init; }
+
+    public required string StickerFormat { get; init; }
+
     /// <summary>"zh-TW", "zh-Hant" or "zh" give Traditional Chinese; anything else English.</summary>
     public static BridgeTexts For(string? language) =>
         language?.StartsWith("zh", StringComparison.OrdinalIgnoreCase) == true ? TraditionalChinese : English;
 
     public string Joined(string player) => Format(JoinedFormat, player);
+
+    public string Sticker(string name) => Format(StickerFormat, name);
 
     public string Left(string player) => Format(LeftFormat, player);
 

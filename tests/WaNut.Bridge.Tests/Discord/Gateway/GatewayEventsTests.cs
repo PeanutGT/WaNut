@@ -22,6 +22,30 @@ public sealed class GatewayEventsTests
     }
 
     [Fact]
+    public void Message_Forwarded_ReadsTheForwardedTextFilesAndStickers()
+    {
+        var message = GatewayEvents.Message(Parse("""
+            {"type":0,"channel_id":"100","content":"","author":{"id":"1","username":"amy"},"message_reference":{"type":1,"message_id":"7"},
+             "message_snapshots":[{"message":{"type":0,"content":"look <@42>","mentions":[{"id":"42","username":"bob"}],
+             "attachments":[{"url":"https://cdn.discordapp.com/a.png","filename":"a.png","size":5}],"sticker_items":[{"id":"1","name":"wave","format_type":1}]}}]}
+            """));
+
+        Assert.True(message!.IsForwarded);
+        Assert.Equal("look @bob", message.Content);
+        Assert.Equal("a.png", Assert.Single(message.Files).FileName);
+        Assert.Equal(["wave"], message.Stickers);
+    }
+
+    [Fact]
+    public void Message_StickerOnly_ReadsItsName()
+    {
+        var message = GatewayEvents.Message(Parse("""{"type":0,"channel_id":"1","content":"","author":{"id":"1","username":"a"},"sticker_items":[{"id":"1","name":"wave"}]}"""));
+
+        Assert.Equal(["wave"], message!.Stickers);
+        Assert.False(message.IsForwarded);
+    }
+
+    [Fact]
     public void Message_Reply_ReadsWhoAndWhatItAnswers()
     {
         var message = GatewayEvents.Message(Parse("""

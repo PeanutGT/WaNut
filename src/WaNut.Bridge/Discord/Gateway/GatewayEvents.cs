@@ -16,8 +16,12 @@ public static class GatewayEvents
         }
 
         var member = d.TryGetProperty("member", out var m) ? m : default;
+
+        // A forwarded message is empty itself; what was forwarded is a copy inside it.
+        var forwarded = ForwardedMessage(d);
+        var source = forwarded ?? d;
         var names = new Dictionary<ulong, string>();
-        if (d.TryGetProperty("mentions", out var mentions) && mentions.ValueKind == JsonValueKind.Array)
+        if (source.TryGetProperty("mentions", out var mentions) && mentions.ValueKind == JsonValueKind.Array)
         {
             foreach (var user in mentions.EnumerateArray())
             {
@@ -25,9 +29,9 @@ public static class GatewayEvents
             }
         }
 
-        var content = DiscordText.ToPlain(String(d, "content") ?? string.Empty, names);
+        var content = DiscordText.ToPlain(String(source, "content") ?? string.Empty, names);
         var files = new List<InboundAttachment>();
-        if (d.TryGetProperty("attachments", out var attachments) && attachments.ValueKind == JsonValueKind.Array)
+        if (source.TryGetProperty("attachments", out var attachments) && attachments.ValueKind == JsonValueKind.Array)
         {
             foreach (var a in attachments.EnumerateArray())
             {
@@ -54,8 +58,24 @@ public static class GatewayEvents
             Roles(member),
             content,
             files,
-            reply);
+            reply)
+        {
+            Stickers = Stickers(source),
+            IsForwarded = forwarded is not null,
+        };
     }
+
+    private static JsonElement? ForwardedMessage(JsonElement d) =>
+        d.TryGetProperty("message_snapshots", out var snapshots) && snapshots.ValueKind == JsonValueKind.Array && snapshots.GetArrayLength() > 0
+            && snapshots[0].ValueKind == JsonValueKind.Object
+            && snapshots[0].TryGetProperty("message", out var message) && message.ValueKind == JsonValueKind.Object
+            ? message
+            : null;
+
+    private static string[] Stickers(JsonElement d) =>
+        d.TryGetProperty("sticker_items", out var stickers) && stickers.ValueKind == JsonValueKind.Array
+            ? [.. stickers.EnumerateArray().Where(s => s.ValueKind == JsonValueKind.Object).Select(s => String(s, "name")).OfType<string>()]
+            : [];
 
     /// <summary>A slash command used in a server; buttons, autocomplete and direct messages are null.</summary>
     public static SlashCommand? Command(JsonElement d)

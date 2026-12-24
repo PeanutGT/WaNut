@@ -42,6 +42,6 @@ public sealed partial record PlayerList(int Online, int Max, IReadOnlyList<strin
     [GeneratedRegex("§.")]
     private static partial Regex ColorCode();
 
-    [GeneratedRegex("^[A-Za-z0-9_]{1,16}$")]
+    [GeneratedRegex("^[.+*]?[A-Za-z0-9_]{1,16}$")]
     private static partial Regex PlayerName();
 }
