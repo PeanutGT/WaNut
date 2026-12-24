@@ -1,17 +1,26 @@
 using System.Threading.Channels;
+using WaNut.Bridge.Rcon;
 
 namespace WaNut.Bridge.Discord;
 
 /// <summary>
 /// The queue between the game and Discord. Lines that arrive within <see cref="BatchWindow"/> of each other go out as
 /// one post, and while Discord asks the bridge to wait, new lines pile up and are merged into the next post instead
-/// of being sent one by one. When the queue is full (Discord down for a long time) the oldest lines are dropped.
+/// of being sent one by one. While Discord cannot be reached at all, the post being sent and the queue behind it wait
+/// for the network to come back. When the queue is full (Discord down for a long time) the oldest lines are dropped.
 /// </summary>
 public sealed class DiscordOutbox
 {
     public const int Capacity = 500;
 
+    /// <summary>Rate-limit answers in a row before a post is given up.</summary>
     public const int MaxAttempts = 5;
+
+    /// <summary>
+    /// HTTP 5xx answers before a post is given up, about eight minutes: long enough for a short Discord outage, but one
+    /// post that Discord can never handle does not block the rest for good.
+    /// </summary>
+    public const int MaxServerErrors = 20;
 
     public const int MaxMessagesPerRound = 100;
 
@@ -23,13 +32,16 @@ public sealed class DiscordOutbox
 
     public static readonly TimeSpan BatchWindow = TimeSpan.FromMilliseconds(300);
 
-    private static readonly TimeSpan FailureWait = TimeSpan.FromSeconds(2);
+    private static readonly TimeSpan FirstRetry = TimeSpan.FromSeconds(2);
+
+    private static readonly TimeSpan MaxRetry = TimeSpan.FromSeconds(30);
 
     private readonly IDiscordPoster _poster;
     private readonly BridgeLog _log;
     private readonly Func<TimeSpan, CancellationToken, Task> _delay;
     private readonly Channel<OutgoingMessage> _queue;
     private TimeSpan _bucketWait;
+    private bool _reachable = true;
     private int _dropped;
 
     public DiscordOutbox(IDiscordPoster poster, BridgeLog log, Func<TimeSpan, CancellationToken, Task>? delay = null)
@@ -74,7 +86,10 @@ public sealed class DiscordOutbox
 
     private async Task SendAsync(DiscordPost post, CancellationToken cancellationToken)
     {
-        for (var attempt = 1; attempt <= MaxAttempts; attempt++)
+        var retry = new Backoff(FirstRetry, MaxRetry);
+        var rateLimits = 0;
+        var serverErrors = 0;
+        while (true)
         {
             if (_bucketWait > TimeSpan.Zero)
             {
@@ -83,6 +98,7 @@ public sealed class DiscordOutbox
             }
 
             var result = await _poster.PostAsync(post, cancellationToken).ConfigureAwait(false);
+            NoteReachable(result.Outcome != DiscordPostOutcome.Failed || result.StatusCode is not null);
             switch (result.Outcome)
             {
                 case DiscordPostOutcome.Sent:
@@ -91,16 +107,36 @@ public sealed class DiscordOutbox
                 case DiscordPostOutcome.Rejected:
                     _log.Error($"Discord refused a message (HTTP {result.StatusCode}). Check the webhook URL, bot token and channel permissions.");
                     return;
-                case DiscordPostOutcome.RateLimited:
+                case DiscordPostOutcome.RateLimited when ++rateLimits < MaxAttempts:
                     await _delay(result.Wait, cancellationToken).ConfigureAwait(false);
                     break;
-                default:
-                    await _delay(FailureWait * attempt, cancellationToken).ConfigureAwait(false);
+                // Without an answer it is the network, not this post: it waits, and the queue holds what comes after it.
+                case DiscordPostOutcome.Failed when result.StatusCode is null || ++serverErrors < MaxServerErrors:
+                    await _delay(retry.Next(), cancellationToken).ConfigureAwait(false);
                     break;
+                default:
+                    _log.Warn($"Gave up on a Discord message after repeated HTTP {result.StatusCode} answers.");
+                    return;
             }
         }
+    }
 
-        _log.Warn($"Gave up on a Discord message after {MaxAttempts} tries.");
+    private void NoteReachable(bool reachable)
+    {
+        if (reachable == _reachable)
+        {
+            return;
+        }
+
+        _reachable = reachable;
+        if (reachable)
+        {
+            _log.Info("Discord can be reached again; sending what waited.");
+        }
+        else
+        {
+            _log.Warn("Cannot reach Discord; messages wait until it is back.");
+        }
     }
 
     private void OnDropped()

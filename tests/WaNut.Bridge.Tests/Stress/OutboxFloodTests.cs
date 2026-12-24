@@ -120,25 +120,21 @@ public sealed class OutboxFloodTests
     }
 
     [Fact]
-    public async Task Outage_LongerThanTheRetries_LaterMessagesStillArrive()
+    public async Task Outage_FiveMinutes_EveryLineArrivesInOrderAfterwards()
     {
-        // The post being sent when Discord vanishes is dropped after five tries (30 s of waiting); the bridge itself keeps going.
-        var (outbox, webhook, log) = Create();
+        var (outbox, webhook, _) = Create();
         webhook.Outage = (TimeSpan.Zero, TimeSpan.FromMinutes(5));
         var run = outbox.RunAsync(CancellationToken.None);
-        for (var i = 0; i < 5; i++)
+        for (var i = 0; i < 100; i++)
         {
-            outbox.Enqueue(new OutgoingMessage(Line(i), $"Player{i}"));
+            outbox.Enqueue(new OutgoingMessage(Line(i), $"Player{i % 5}"));
+            await Task.Yield();
         }
 
-        await WaitUntilAsync(() => webhook.Requests >= 5 * DiscordOutbox.MaxAttempts);
-        webhook.Advance(TimeSpan.FromMinutes(6));
-        outbox.Enqueue(new OutgoingMessage(Line(100), "Late"));
         outbox.Complete();
         await run.WaitAsync(TimeSpan.FromSeconds(30));
 
-        Assert.Equal(100, Numbers(webhook).Last());
-        Assert.Contains("Gave up on a Discord message", log.ToString(), StringComparison.Ordinal);
+        Assert.Equal(Enumerable.Range(0, 100), Numbers(webhook).ToList());
     }
 
     private static async Task WaitUntilAsync(Func<bool> condition)
