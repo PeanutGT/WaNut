@@ -4,8 +4,8 @@ using WaNut.Bridge.Rcon;
 namespace WaNut.Bridge.Discord;
 
 /// <summary>
-/// The queue between the game and Discord. Lines that arrive within <see cref="BatchWindow"/> of each other go out as
-/// one post, and while Discord asks the bridge to wait, new lines pile up and are merged into the next post instead
+/// The queue between the game and Discord. After a quiet time a line goes out almost at once; when lines keep coming,
+/// those within <see cref="BatchWindow"/> of each other go out as one post, and while Discord asks the bridge to wait, new lines pile up and are merged into the next post instead
 /// of being sent one by one. While Discord cannot be reached at all, the post being sent and the queue behind it wait
 /// for the network to come back. When the queue is full (Discord down for a long time) the oldest lines are dropped.
 /// </summary>
@@ -30,7 +30,12 @@ public sealed class DiscordOutbox
     /// </summary>
     public const int MaxPostsPerRound = 5;
 
+    /// <summary>The wait for the first line after a quiet time: just enough to take along the lines read from the log with it.</summary>
+    public static readonly TimeSpan QuickWindow = TimeSpan.FromMilliseconds(25);
+
     public static readonly TimeSpan BatchWindow = TimeSpan.FromMilliseconds(300);
+
+    private static readonly TimeSpan QuietTime = TimeSpan.FromSeconds(1);
 
     private static readonly TimeSpan FirstRetry = TimeSpan.FromSeconds(2);
 
@@ -40,15 +45,18 @@ public sealed class DiscordOutbox
     private readonly BridgeLog _log;
     private readonly Func<TimeSpan, CancellationToken, Task> _delay;
     private readonly Channel<OutgoingMessage> _queue;
-    private TimeSpan _bucketWait;
+    private readonly TimeProvider _time;
+    private TimeSpan? _lastSent;
+    private TimeSpan _bucketRefill;
     private bool _reachable = true;
     private int _dropped;
 
-    public DiscordOutbox(IDiscordPoster poster, BridgeLog log, Func<TimeSpan, CancellationToken, Task>? delay = null)
+    public DiscordOutbox(IDiscordPoster poster, BridgeLog log, Func<TimeSpan, CancellationToken, Task>? delay = null, TimeProvider? time = null)
     {
         _poster = poster;
         _log = log;
         _delay = delay ?? Task.Delay;
+        _time = time ?? TimeProvider.System;
         _queue = Channel.CreateBounded<OutgoingMessage>(
             new BoundedChannelOptions(Capacity) { FullMode = BoundedChannelFullMode.DropOldest, SingleReader = true },
             _ => OnDropped());
@@ -64,7 +72,10 @@ public sealed class DiscordOutbox
         var reader = _queue.Reader;
         while (await reader.WaitToReadAsync(cancellationToken).ConfigureAwait(false))
         {
-            await _delay(BatchWindow, cancellationToken).ConfigureAwait(false);
+            // An empty rate-limit bucket is waited out here, so that lines arriving meanwhile join the same post.
+            var window = _lastSent is { } last && Now - last < QuietTime ? BatchWindow : QuickWindow;
+            var bucket = BucketWait();
+            await _delay(bucket > window ? bucket : window, cancellationToken).ConfigureAwait(false);
             var batch = new List<OutgoingMessage>();
             while (batch.Count < MaxMessagesPerRound && reader.TryRead(out var message))
             {
@@ -81,6 +92,8 @@ public sealed class DiscordOutbox
             {
                 await SendAsync(post, cancellationToken).ConfigureAwait(false);
             }
+
+            _lastSent = Now;
         }
     }
 
@@ -91,10 +104,9 @@ public sealed class DiscordOutbox
         var serverErrors = 0;
         while (true)
         {
-            if (_bucketWait > TimeSpan.Zero)
+            if (BucketWait() is var bucket && bucket > TimeSpan.Zero)
             {
-                await _delay(_bucketWait, cancellationToken).ConfigureAwait(false);
-                _bucketWait = TimeSpan.Zero;
+                await _delay(bucket, cancellationToken).ConfigureAwait(false);
             }
 
             var result = await _poster.PostAsync(post, cancellationToken).ConfigureAwait(false);
@@ -102,7 +114,7 @@ public sealed class DiscordOutbox
             switch (result.Outcome)
             {
                 case DiscordPostOutcome.Sent:
-                    _bucketWait = result.Wait;
+                    _bucketRefill = Now + result.Wait;
                     return;
                 case DiscordPostOutcome.Rejected:
                     _log.Error($"Discord refused a message (HTTP {result.StatusCode}). Check the webhook URL, bot token and channel permissions.");
@@ -120,6 +132,10 @@ public sealed class DiscordOutbox
             }
         }
     }
+
+    private TimeSpan Now => _time.GetElapsedTime(0);
+
+    private TimeSpan BucketWait() => _bucketRefill > Now ? _bucketRefill - Now : TimeSpan.Zero;
 
     private void NoteReachable(bool reachable)
     {

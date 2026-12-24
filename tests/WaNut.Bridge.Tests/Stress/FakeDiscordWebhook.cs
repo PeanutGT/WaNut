@@ -41,7 +41,8 @@ internal sealed class FakeDiscordWebhook : HttpMessageHandler
         }
     }
 
-    public void Advance(TimeSpan time) => Now += time;
+    /// <summary>The same virtual clock for the outbox.</summary>
+    public TimeProvider Clock => new WebhookClock(this);
 
     public int TooManyRequests { get; private set; }
 
@@ -49,6 +50,13 @@ internal sealed class FakeDiscordWebhook : HttpMessageHandler
 
     /// <summary>The longest accepted request body, to check the 2000 character limit.</summary>
     public int LongestContent { get; private set; }
+
+    private sealed class WebhookClock(FakeDiscordWebhook webhook) : TimeProvider
+    {
+        public override long TimestampFrequency => TimeSpan.TicksPerSecond;
+
+        public override long GetTimestamp() => webhook.Now.Ticks;
+    }
 
     public async Task Delay(TimeSpan wait, CancellationToken cancellationToken)
     {

@@ -5,9 +5,10 @@ namespace WaNut.Bridge.Tests.Discord;
 public sealed class DiscordOutboxTests
 {
     private readonly List<TimeSpan> _waits = [];
+    private readonly VirtualTime _time = new();
 
     [Fact]
-    public async Task RunAsync_BurstOfLines_WaitsTheWindowAndSendsOnePost()
+    public async Task RunAsync_BurstOfLinesAfterAQuietTime_IsOnePostAlmostAtOnce()
     {
         var poster = new FakePoster();
         var outbox = NewOutbox(poster);
@@ -18,7 +19,7 @@ public sealed class DiscordOutboxTests
         await outbox.RunAsync(CancellationToken.None);
 
         Assert.Equal("Steve joined\nAlex joined", Assert.Single(poster.Posts).Content);
-        Assert.Equal([DiscordOutbox.BatchWindow], _waits);
+        Assert.Equal([DiscordOutbox.QuickWindow], _waits);
     }
 
     [Fact]
@@ -48,7 +49,38 @@ public sealed class DiscordOutboxTests
         await outbox.RunAsync(CancellationToken.None);
 
         Assert.Equal(2, poster.Posts.Count);
-        Assert.Equal([DiscordOutbox.BatchWindow, TimeSpan.FromSeconds(2)], _waits);
+        Assert.Equal([DiscordOutbox.QuickWindow, TimeSpan.FromSeconds(2)], _waits);
+    }
+
+    [Fact]
+    public async Task RunAsync_LinesKeepComing_CollectsThemForTheFullWindow()
+    {
+        var poster = new FakePoster();
+        var outbox = NewOutbox(poster);
+        outbox.Enqueue(new("one"));
+        var run = outbox.RunAsync(CancellationToken.None);
+        outbox.Enqueue(new("two"));
+        outbox.Complete();
+
+        await run;
+
+        Assert.Equal([DiscordOutbox.QuickWindow, DiscordOutbox.BatchWindow], _waits);
+    }
+
+    [Fact]
+    public async Task RunAsync_BucketRefilledDuringAQuietTime_DoesNotWaitForItAgain()
+    {
+        var poster = new FakePoster(new DiscordPostResult(DiscordPostOutcome.Sent, TimeSpan.FromSeconds(2)));
+        var outbox = NewOutbox(poster);
+        outbox.Enqueue(new("one"));
+        var run = outbox.RunAsync(CancellationToken.None);
+        _time.Now += TimeSpan.FromMinutes(1);
+        outbox.Enqueue(new("two"));
+        outbox.Complete();
+
+        await run;
+
+        Assert.Equal([DiscordOutbox.QuickWindow, DiscordOutbox.QuickWindow], _waits);
     }
 
     [Fact]
@@ -135,11 +167,12 @@ public sealed class DiscordOutboxTests
         Assert.Equal(["Steve", "Alex"], poster.Posts.Select(p => p.Username));
     }
 
-    private DiscordOutbox NewOutbox(IDiscordPoster poster) => new(poster, new BridgeLog(TextWriter.Null), RecordWait);
+    private DiscordOutbox NewOutbox(IDiscordPoster poster) => new(poster, new BridgeLog(TextWriter.Null), RecordWait, _time);
 
     private Task RecordWait(TimeSpan wait, CancellationToken cancellationToken)
     {
         _waits.Add(wait);
+        _time.Now += wait;
         return Task.CompletedTask;
     }
 }

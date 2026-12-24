@@ -19,7 +19,7 @@ public sealed class OutboxFloodTests
         var http = new HttpClient(webhook);
         var log = new StringWriter();
         var poster = DiscordHttpPoster.ForWebhook(http, "https://discord.com/api/webhooks/1/abc");
-        return (new DiscordOutbox(poster, new BridgeLog(log), webhook.Delay), webhook, log);
+        return (new DiscordOutbox(poster, new BridgeLog(log), webhook.Delay, webhook.Clock), webhook, log);
     }
 
     [Theory]
