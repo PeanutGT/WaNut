@@ -154,6 +154,67 @@ public sealed class GatewayRecoveryTests
     }
 
     [Fact]
+    public async Task ResumeHostIsDead_ResumesAtTheUsualAddressAfterThreeTries()
+    {
+        var (gateway, script, messages) = Create();
+        var first = SignedIn(Ready, Message(2, "one"));
+        var back = SignedIn("""{"op":0,"s":3,"t":"RESUMED","d":{}}""", Message(4, "two"));
+        first.Close(1006);
+        script.Add(first);
+        for (var i = 0; i < DiscordGateway.MaxResumeUrlFailures; i++)
+        {
+            script.Add(new WebSocketException("Name or service not known"));
+        }
+
+        script.Add(back);
+        using var stop = new CancellationTokenSource();
+        var run = gateway.RunAsync(stop.Token);
+
+        await WaitUntilAsync(() => { lock (messages) { return messages.Count == 2; } }, "the message after the resume");
+        await stop.CancelAsync();
+        await run;
+
+        Assert.All(script.Urls.Skip(1).Take(3), url => Assert.Equal("resume.example", url.Host));
+        Assert.Equal(DiscordGateway.DefaultUrl, script.Urls[4]);
+        Assert.Contains("\"op\":6", back.Sent[0], StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ConnectionThatNeverSaysHello_IsGivenUpAndTheNextOneWorks(bool connects)
+    {
+        var script = new Scripted();
+        var tries = 0;
+        var gateway = new DiscordGateway(
+            "tok",
+            new BridgeLog(TextWriter.Null),
+            async (url, token) =>
+            {
+                if (tries++ == 0 && !connects)
+                {
+                    await Task.Delay(Timeout.Infinite, token);
+                }
+
+                return await script.Connect(url, token);
+            },
+            script.Delay,
+            helloTimeout: TimeSpan.FromMilliseconds(50));
+        if (connects)
+        {
+            script.Add(new FakeGatewaySocket());
+        }
+
+        script.Add(SignedIn(Ready));
+        using var stop = new CancellationTokenSource();
+        var run = gateway.RunAsync(stop.Token);
+
+        await WaitUntilAsync(() => gateway.IsConnected, "the second connection to be ready");
+        await stop.CancelAsync();
+        await run;
+    }
+
+    [Fact]
     public async Task DiscordSaysInvalidSessionAndCannotResume_IdentifiesAgainInsteadOfResuming()
     {
         var (gateway, script, _) = Create();

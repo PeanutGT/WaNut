@@ -15,14 +15,22 @@ public sealed class DiscordGateway(
     string botToken,
     BridgeLog log,
     Func<Uri, CancellationToken, Task<IGatewaySocket>>? connect = null,
-    Func<TimeSpan, CancellationToken, Task>? delay = null)
+    Func<TimeSpan, CancellationToken, Task>? delay = null,
+    TimeSpan? helloTimeout = null)
 {
+    /// <summary>Failed connections in a row to the address Discord gave for resuming before the usual one is used again.</summary>
+    public const int MaxResumeUrlFailures = 3;
+
+    public static readonly TimeSpan DefaultHelloTimeout = TimeSpan.FromSeconds(20);
+
     public static readonly Uri DefaultUrl = new("wss://gateway.discord.gg/?v=10&encoding=json");
 
     private readonly Func<Uri, CancellationToken, Task<IGatewaySocket>> _connect = connect ?? WebSocketGatewaySocket.ConnectAsync;
     private readonly Func<TimeSpan, CancellationToken, Task> _delay = delay ?? Task.Delay;
     private readonly Backoff _backoff = new(TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(60));
+    private readonly TimeSpan _helloTimeout = helloTimeout ?? DefaultHelloTimeout;
     private IGatewaySocket? _socket;
+    private int _failedConnects;
     private string? _sessionId;
     private Uri? _resumeUrl;
     private int? _sequence;
@@ -51,9 +59,13 @@ public sealed class DiscordGateway(
             int? closeCode = null;
             try
             {
-                await using var socket = await _connect(_resumeUrl ?? DefaultUrl, cancellationToken).ConfigureAwait(false);
+                // Until Hello arrives there are no heartbeats to notice a dead connection, so that part has a time limit.
+                using var opening = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+                opening.CancelAfter(_helloTimeout);
+                _failedConnects++;
+                await using var socket = await _connect(_resumeUrl ?? DefaultUrl, opening.Token).ConfigureAwait(false);
                 _socket = socket;
-                closeCode = await RunSessionAsync(socket, cancellationToken).ConfigureAwait(false);
+                closeCode = await RunSessionAsync(socket, opening.Token, cancellationToken).ConfigureAwait(false);
             }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
             {
@@ -90,6 +102,12 @@ public sealed class DiscordGateway(
                 ForgetSession();
             }
 
+            if (_failedConnects >= MaxResumeUrlFailures && _resumeUrl is not null)
+            {
+                // That host may be gone for good. The session is kept: it can be resumed at the usual address too.
+                _resumeUrl = null;
+            }
+
             try
             {
                 await _delay(_backoff.Next(), cancellationToken).ConfigureAwait(false);
@@ -112,9 +130,9 @@ public sealed class DiscordGateway(
     }
 
     /// <returns>The close code when Discord closed the connection, else null.</returns>
-    private async Task<int?> RunSessionAsync(IGatewaySocket socket, CancellationToken cancellationToken)
+    private async Task<int?> RunSessionAsync(IGatewaySocket socket, CancellationToken helloToken, CancellationToken cancellationToken)
     {
-        var hello = await ReceiveFrameAsync(socket, cancellationToken).ConfigureAwait(false);
+        var hello = await ReceiveFrameAsync(socket, helloToken).ConfigureAwait(false);
         if (hello is null)
         {
             return socket.CloseCode;
@@ -125,6 +143,7 @@ public sealed class DiscordGateway(
             throw new InvalidOperationException("The Gateway did not start with Hello.");
         }
 
+        _failedConnects = 0;
         var interval = TimeSpan.FromMilliseconds(hello.Data.GetProperty("heartbeat_interval").GetDouble());
         await socket.SendAsync(
             _sessionId is { } session ? GatewayPayloads.Resume(botToken, session, _sequence) : GatewayPayloads.Identify(botToken, _presence),
